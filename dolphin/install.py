@@ -26,12 +26,18 @@ SETTINGS = [
     ("KFileDialog Settings", "Places Icons Auto-resize", "false"),
     ("KFileDialog Settings", "Places Icons Static Size", "22"),
 ]
+LAYOUT = [
+    ("IconsMode", "PreviewSize", "128"),
+    ("IconsMode", "IconSize", "128"),
+    ("General", "ShowStatusBar", "FullWidth"),
+]
 FILES = {
     PLUGIN / "styles/YoruPlaces.so": "styles/YoruPlaces.so",
+    PLUGIN / "kf6/overlayicon/YoruOverlays.so": "kf6/overlayicon/YoruOverlays.so",
     DATA / "color-schemes/YoruDolphin.colors": "YoruDolphin.colors",
     DATA / "kxmlgui5/dolphin/dolphinui.rc": "dolphinui.rc",
     **{DATA / "yoru-dolphin" / name: name for name in
-       ("build.sh", "places.cpp", "yoru.json", "README.md")},
+       ("build.sh", "icons.py", "places.cpp", "overlays.cpp", "yoru.json", "README.md")},
 }
 
 
@@ -62,21 +68,24 @@ def replace(path, contents, mode):
         tmp.unlink(missing_ok=True)
 
 
-def configure(work, original, record, remove):
+def configure(work, original, record, remove, layout):
     # Stage only Dolphin's preferences. Let KDE preserve its own escaping rules.
     staged = work / "dolphinrc"
     staged.write_bytes(original or b"")
     keys = record["keys"]
-    first_install = not keys
-    if first_install:
-        for group, key, value in SETTINGS:
-            args = ["--file", str(staged), "--group", group, "--key", key]
-            old = subprocess.check_output(["kreadconfig6", *args, "--default", "__unset__"],
-                                          text=True).rstrip("\n")
-            keys.append([group, key, value, None if old == "__unset__" else old])
+    # The layout can be added to an existing installation. Capture each
+    # preference once, when we first manage it, and keep later user edits.
+    tracked = {(group, key) for group, key, _, _ in keys}
+    if not remove:
+        for group, key, value in SETTINGS + (LAYOUT if layout else []):
+            if (group, key) not in tracked:
+                args = ["--file", str(staged), "--group", group, "--key", key]
+                old = subprocess.check_output(["kreadconfig6", *args, "--default", "__unset__"],
+                                              text=True).rstrip("\n")
+                keys.append([group, key, value, None if old == "__unset__" else old])
     for group, key, value, old in keys:
         args = ["--file", str(staged), "--group", group, "--key", key]
-        if not first_install:
+        if (group, key) in tracked:
             now = subprocess.check_output(["kreadconfig6", *args], text=True).rstrip("\n")
             if now != value:
                 print(f"Keeping changed setting {key}")
@@ -90,7 +99,7 @@ def configure(work, original, record, remove):
     return result
 
 
-def apply(work, remove):
+def apply(work, remove, layout):
     record = json.loads(RECORD.read_text()) if RECORD.exists() else {"files": {}, "keys": [], "had_rc": RC.exists()}
     destinations = FILES.copy()
     if str(ENV_FILE) in record["files"] or (not remove and
@@ -129,7 +138,7 @@ def apply(work, remove):
             changes[path] = (before, mode, after, new_mode)
 
     before = read(RC)
-    after = configure(work, before, record, remove)
+    after = configure(work, before, record, remove, layout)
     if before != after:
         mode = RC.stat().st_mode & 0o777 if before is not None else 0o600
         changes[RC] = (before, mode, after, mode)
@@ -154,12 +163,16 @@ def apply(work, remove):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--remove", action="store_true", help="restore the previous Dolphin settings")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--remove", action="store_true", help="restore the previous Dolphin settings")
+    mode.add_argument("--layout", action="store_true", help="use 128px icons and previews and a full-width status bar")
     parser.add_argument("--dry-run", action="store_true", help="preview without building or writing")
     args = parser.parse_args()
     if args.dry_run:
         print("Would restore Yoru Dolphin backups." if args.remove else
               "Would build YoruPlaces and install the Dolphin palette, toolbar and panel settings.")
+        if args.layout:
+            print("Would also set 128px Icons view sizes and show the full-width status bar.")
         print(f"Backup directory: {STATE}")
         return
     if os.geteuid() == 0:
@@ -177,7 +190,7 @@ def main():
             subprocess.run([SOURCE / "build.sh", temp], check=True)
         elif not RECORD.exists():
             return
-        apply(Path(temp), args.remove)
+        apply(Path(temp), args.remove, args.layout)
 
 
 if __name__ == "__main__":
