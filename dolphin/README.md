@@ -15,7 +15,7 @@ From the repository root, run the following as your desktop user.
 ./dolphin/install.py
 ```
 
-Run `./install.sh --all` for all dotfiles, automatic Yoru Line icon selection, this theme and the Media Card widget. The main installer offers to install build dependencies. Use `./install.sh --dolphin` for the dotfiles and Dolphin theme with your current global icon selection. The standalone command above only affects Dolphin.
+Run `./install.sh --all` for all dotfiles, automatic Yoru Line icon selection and this theme. The main installer offers to install build dependencies. Use `./install.sh --dolphin` for the dotfiles and Dolphin theme with your current global icon selection. The standalone command above only affects Dolphin.
 
 Reopen Dolphin after installation. If the installer added a Qt plugin search path, sign out and back in first. Press **F9** to show Places and **F11** to show Information. Drag either separator to resize a panel. The theme keeps existing folder zoom, bookmarks, open tabs, hidden-file preferences, window geometry and desktop effects.
 
