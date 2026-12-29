@@ -91,12 +91,12 @@ class Panel : public QObject {
             p.setBrush(QColor(17, 17, 30));
         } else {
             QLinearGradient ink(0, 0, 0, dock->height());
-            ink.setColorAt(0, QColor("#1e2d49"));
-            ink.setColorAt(0.58, QColor("#19243c"));
-            ink.setColorAt(1, QColor("#181d32"));
+            ink.setColorAt(0, QColor("#302646"));
+            ink.setColorAt(0.58, QColor("#241e37"));
+            ink.setColorAt(1, QColor("#1c182c"));
             p.setBrush(ink);
         }
-        p.setPen(QPen(places ? QColor(59, 56, 87) : QColor(57, 80, 119), 1));
+        p.setPen(QPen(places ? QColor(59, 56, 87) : QColor(86, 72, 118), 1));
         p.drawRoundedRect(QRectF(dock->rect()).adjusted(10.5, 12.5, -10.5, -12.5), 13, 13);
         return true;
     }
@@ -125,17 +125,17 @@ public:
             // Keep metadata selectable and preserve the native date and size formatting.
             dock->widget()->setStyleSheet(R"(
                 Baloo--FileMetaDataWidget QLabel {
-                    color: #eef0fe;
+                    color: #f3efff;
                 }
-                Baloo--FileMetaDataWidget QLabel[objectName^="L_"] { color: #b1c4e8; }
+                Baloo--FileMetaDataWidget QLabel[objectName^="L_"] { color: #cdbde8; }
                 KCommentWidget QPlainTextEdit {
-                    background: #141a2e;
-                    border: 1px solid #394868;
+                    background: #181426;
+                    border: 1px solid #514568;
                     border-radius: 6px;
                     padding: 3px;
-                    color: #eef0fe;
+                    color: #f3efff;
                 }
-                KCommentWidget QPlainTextEdit:focus {border-color: #ab96e1;}
+                KCommentWidget QPlainTextEdit:focus {border-color: #b39be6;}
             )");
         }
     }

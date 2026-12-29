@@ -1,6 +1,6 @@
 # Yoru Dolphin
 
-Yoru Dolphin adds opaque, resizable Places and Information panels, rose section headings, a navy file view and Yoru Line toolbar icons. The panels keep Dolphin’s own shortcuts, context menus and device controls.
+Yoru Dolphin adds opaque, resizable Places and Information panels, rose section headings, a plum Information background, a dark violet file view and Yoru Line toolbar icons. The panels keep Dolphin’s own shortcuts, context menus and device controls.
 
 ![Dolphin with the Yoru theme applied to sample folders](../docs/images/yoru-dolphin.png)
 
@@ -15,7 +15,7 @@ From the repository root, run the following as your desktop user.
 ./dolphin/install.py
 ```
 
-For a full dotfiles installation including the Yoru Line icons, use `./install.sh --dolphin` instead. To install only the icons alongside the standalone theme, copy [Yoru-Line](../icons/Yoru-Line/) to `~/.local/share/icons/`. Choose **Yoru Line** in **System Settings → Colors & Themes → Icons**. The installer leaves your global icon selection alone.
+Run `./install.sh --all` for all dotfiles, automatic Yoru Line icon selection, this theme and the Media Card widget. The main installer offers to install build dependencies. Use `./install.sh --dolphin` for the dotfiles and Dolphin theme with your current global icon selection. The standalone command above only affects Dolphin.
 
 Reopen Dolphin after installation. If the installer added a Qt plugin search path, sign out and back in first. Press **F9** to show Places and **F11** to show Information. Drag either separator to resize a panel. The theme keeps existing folder zoom, bookmarks, open tabs, hidden-file preferences, window geometry and desktop effects.
 
@@ -38,7 +38,7 @@ The data, configuration and state locations respect XDG directories. The plugin 
 ./dolphin/install.py --remove
 ```
 
-This restores the original files and settings recorded in `~/.local/state/yoru-dolphin/` on the first install. Files or settings edited later are kept. Reopen Dolphin afterwards. If you were already using a manually installed version, removal returns to that version. Use `./uninstall.sh --dolphin` to include this step when uninstalling the other dotfiles.
+This restores the original files and settings recorded in `~/.local/state/yoru-dolphin/` on the first install. Files or settings edited later are kept. Reopen Dolphin afterwards. If you were already using a manually installed version, removal returns to that version. After `--all`, the main uninstaller includes this step automatically for a new Dolphin installation. Use `./uninstall.sh --dolphin` to include an independently installed theme.
 
 ## Development
 
