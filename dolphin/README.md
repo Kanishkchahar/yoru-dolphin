@@ -1,5 +1,7 @@
 # Yoru Dolphin
 
+[Planned features and release checklist](TODO.md)
+
 Yoru Dolphin uses the Midnight Lavender palette. The toolbar and both side panels share a deep midnight background. The file view is a shade lighter, with pale filenames and soft violet selections. Places uses small lavender headings. Information scales the preview with the panel height and aligns file details in two columns beneath the filename. Both panels keep Dolphin’s own shortcuts, context menus and device controls.
 
 ![Dolphin with the Yoru theme applied to sample folders](../docs/images/yoru-dolphin.png)
