@@ -74,11 +74,11 @@ class DolphinTheme(unittest.TestCase):
                 places = out / "Yoru-Dolphin" / size / "places"
                 self.assertIn(f"Yoru-Dolphin/{size}/places/folder-blue.svg", files)
                 self.assertEqual((places / "folder-blue.svg").read_bytes(), (places / "folder.svg").read_bytes())
-            desktop = ROOT.parent / "icons/Yoru-Line/64x64/places"
-            for folder in (out / "Yoru-Dolphin/64x64/places").glob("*.svg"):
-                with self.subTest(folder=folder.name):
-                    self.assertEqual(ET.canonicalize(from_file=desktop / folder.name, strip_text=True),
-                                     ET.canonicalize(from_file=folder, strip_text=True))
+            desktop = ROOT.parent / "icons/Yoru-Line/64x64"
+            for group in ("places", "mimetypes"):
+                for icon in (out / "Yoru-Dolphin/64x64" / group).glob("*.svg"):
+                    with self.subTest(icon=icon.name):
+                        self.assertEqual((desktop / group / icon.name).read_bytes(), icon.read_bytes())
             for name in files:
                 if name.endswith(".svg"):
                     self.assertEqual(ET.parse(out / name).getroot().tag, "{http://www.w3.org/2000/svg}svg")

@@ -1,7 +1,7 @@
-"""Build Dolphin's private Qt resources for folders, file types and controls."""
+"""Build Dolphin's Qt resources and the matching Yoru Line desktop artwork."""
 
+import argparse
 from pathlib import Path
-import sys
 
 ACTIONS = {
     "go-previous-symbolic": "M14.5 5.5 8 12l6.5 6.5",
@@ -37,6 +37,11 @@ FOLDERS = {
     "folder-public folder-publicshare": "M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0ZM3 12h18M12 3c-5 4-5 14 0 18 5-4 5-14 0-18Z",
     "folder-templates": "M4 4h6v6H4ZM14 4h6v6h-6ZM4 14h6v6H4ZM17 14v6m-3-3h6",
     "folder-recent folder-temp": "M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0ZM12 7v5l3 2",
+    "favorites folder-favorites": "M12 2.5l3 6 6.5 1-4.75 4.65 1.15 6.6L12 17.6l-5.9 3.15 1.15-6.6L2.5 9.5l6.5-1Z",
+    "folder-network": ("M9 3h6v5H9ZM3 16h6v5H3Zm12 0h6v5h-6Z"
+                       "M12 8v4M6 16v-4h12v4"),
+    "folder-locked": ("M7 10h10q2 0 2 2v7q0 2-2 2H7q-2 0-2-2v-7q0-2 2-2Z"
+                      "M8 10V7a4 4 0 0 1 8 0v3M12 14v3"),
 }
 
 COVER = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" fill="none">
@@ -56,7 +61,30 @@ COVER = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="
   <rect x="21" y="35" width="86" height="41" rx="6" fill="#eeeaff"/>
   <path fill="url(#front)" stroke="url(#rim)" stroke-width="1.1"
         d="M12 58q0-12 12-12h29c10 0 10-7 20-7h31q12 0 12 12v46q0 12-12 12H24q-12 0-12-12Z"/>
-  %s
+%s</svg>
+"""
+
+
+def trash(full):
+    # Raise the lid and expose two sheets when Trash contains files.
+    tilt = 'translate(-4 -4) rotate(-13 25 37)' if full else ''
+    sheets = '''  <path fill="#ddceff" d="M38 29l42-10 9 41H46Z"/>
+  <path fill="#fff4fb" d="M56 20l39 8-8 35H47Z"/>
+''' if full else ''
+    return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <defs>
+    <linearGradient id="bin" x1=".2" y1="0" x2=".6" y2="1">
+      <stop stop-color="#c6b6fa"/><stop offset="1" stop-color="#8176c5"/>
+    </linearGradient>
+  </defs>
+  <path fill="#5e538f" d="M26 36h76l-3 22H29Z"/>
+{sheets}  <path fill="url(#bin)" d="M27 44h74l-6 59q-1 10-12 10H45q-11 0-12-10Z"/>
+  <path d="M48 60l3 36M64 60v36M80 60l-3 36" fill="none" stroke="#f1eaff"
+        stroke-width="5" stroke-linecap="round"/>
+  <g transform="{tilt or 'translate(0 0)'}">
+    <path d="M49 32v-6q0-6 6-6h18q6 0 6 6v6" fill="none" stroke="#c7b7fa" stroke-width="7"/>
+    <rect x="20" y="30" width="88" height="11" rx="5.5" fill="#e7deff"/>
+  </g>
 </svg>
 """
 
@@ -132,7 +160,10 @@ MARKS = {
 FORMATS = {
     "lines": {
         "TXT": ("mint", "text-plain"),
-        "PDF": ("rose", "application-pdf"),
+        "PDF": ("rose", "application-pdf viewpdf"),
+        "PS": ("rose", "application-postscript"),
+        "SRT": ("lilac", "application-x-srt"),
+        "DOT": ("iris", "application-msword-template"),
         "DOCX": ("iris", "application-vnd.openxmlformats-officedocument.wordprocessingml.document"),
         "DOC": ("iris", "application-msword"),
         "ODT": ("sky", "application-vnd.oasis.opendocument.text"),
@@ -142,17 +173,31 @@ FORMATS = {
         "EPUB": ("lilac", "application-epub+zip"),
         "TEX": ("mint", "text-x-tex"),
         "RST": ("sky", "text-x-rst"),
+        "INFO": ("mint", "text-x-texinfo text-x-authors"),
+        "TEXT": ("mint", "text-x-generic"),
     },
     "code": {
         "PY": ("peach", "text-x-python text-x-python2 text-x-python3 application-x-python"),
         "PYC": ("peach", "application-x-python-bytecode"),
         "XML": ("lilac", "application-xml text-xml"),
-        "HTML": ("peach", "text-html application-xhtml+xml"),
+        "HTML": ("peach", "text-html application-xhtml+xml viewhtml"),
+        "SGML": ("lilac", "text-sgml"),
+        "WML": ("lilac", "text-vnd.wap.wml"),
+        "RDF": ("lilac", "text-rdf+xml"),
+        "XSD": ("lilac", "application-xsd"),
+        "XSL": ("lilac", "application-xslt+xml text-x-xslfo"),
+        "DTD": ("slate", "text-x-dtd"),
+        "KML": ("sage", "application-vnd.google-earth.kml+xml"),
+        "HS": ("iris", "text-x-haskell"),
+        "PAS": ("sky", "text-x-pascal"),
+        "R": ("sky", "text-x-r"),
+        "SCALA": ("rose", "text-x-scala"),
+        "TCL": ("peach", "text-x-tcl"),
         "CSS": ("sky", "text-css"),
         "SCSS": ("rose", "text-x-scss"),
         "JS": ("honey", "text-javascript application-javascript application-x-javascript"),
         "TS": ("sky", "application-typescript text-typescript text-x-typescript"),
-        "JAVA": ("peach", "text-x-java text-x-java-source"),
+        "JAVA": ("peach", "text-x-java text-x-java-source application-x-java application-x-java-applet"),
         "KT": ("lilac", "text-x-kotlin"),
         "C": ("sky", "text-x-csrc"),
         "C++": ("iris", "text-x-c++src"),
@@ -178,7 +223,9 @@ FORMATS = {
         "MAKE": ("sage", "text-x-makefile"),
         "CMAKE": ("iris", "text-x-cmake"),
         "GRADLE": ("mint", "text-x-gradle"),
-        "DOCKER": ("sky", "text-x-dockerfile"),
+        "DOCKER": ("sky", "text-x-dockerfile text-dockerfile"),
+        "SCRIPT": ("slate", "text-x-script application-x-executable-script"),
+        "RUN": ("iris", "application-x-executable application-x-executable-1"),
     },
     "settings": {
         "JSON": ("honey", "application-json application-json5"),
@@ -186,6 +233,10 @@ FORMATS = {
         "TOML": ("peach", "application-toml"),
         "INI": ("slate", "text-x-ini"),
         "DIFF": ("sage", "text-x-patch"),
+        "THEME": ("lilac", "application-x-theme"),
+        "LNK": ("sky", "application-x-ms-shortcut"),
+        "SMB": ("mint", "application-x-smb-server"),
+        "TOR": ("sage", "application-x-bittorrent"),
     },
     "key": {
         "P12": ("rose", "application-pkcs12 application-x-pkcs12 application-pkcs12+pem"),
@@ -196,23 +247,27 @@ FORMATS = {
         "AAB": ("sage", "application-vnd.android.app-bundle"),
         "JAR": ("peach", "application-java-archive application-x-java-archive"),
         "DEB": ("rose", "application-vnd.debian.binary-package application-x-deb"),
-        "RPM": ("sky", "application-x-rpm"),
-        "ISO": ("iris", "application-x-cd-image application-vnd.efi.iso"),
+        "RPM": ("sky", "application-x-rpm application-x-source-rpm"),
+        "ISO": ("iris", "application-x-cd-image application-vnd.efi.iso application-x-iso application-x-compressed-iso"),
+        "DISK": ("slate", "application-x-qemu-disk"),
+        "PKG": ("lilac", "package-x-generic application-x-xz-pkg"),
         "EXE": ("sky", "application-x-ms-dos-executable application-x-msdownload"),
         "MSI": ("iris", "application-x-msi"),
-        "APP": ("lilac", "application-vnd.appimage"),
+        "APP": ("lilac", "application-vnd.appimage application-x-iso9660-appimage"),
         "FLAT": ("sky", "application-vnd.flatpak application-vnd.flatpak.ref"),
     },
     "archive": {
         "ZIP": ("honey", "application-zip"),
         "7Z": ("lilac", "application-x-7z-compressed"),
         "RAR": ("peach", "application-vnd.rar application-x-rar application-x-rar-compressed"),
-        "TAR": ("honey", "application-x-tar application-x-compressed-tar application-x-xz-compressed-tar "
+        "TAR": ("honey", "application-x-tar application-x-tarz application-x-compressed-tar application-x-xz-compressed-tar "
                          "application-x-bzip2-compressed-tar application-x-bzip-compressed-tar application-x-zstd-compressed-tar"),
         "GZ": ("mint", "application-gzip application-x-gzip"),
         "BZ": ("honey", "application-x-bzip2 application-x-bzip"),
         "XZ": ("sky", "application-x-xz"),
         "ZST": ("lilac", "application-zstd"),
+        "PAK": ("lilac", "application-x-pak"),
+        "ARC": ("honey", "application-x-archive application-x-compress"),
     },
     "table": {
         "CSV": ("sage", "text-csv"),
@@ -220,11 +275,22 @@ FORMATS = {
         "XLS": ("sage", "application-vnd.ms-excel"),
         "XLSX": ("sage", "application-vnd.openxmlformats-officedocument.spreadsheetml.sheet"),
         "ODS": ("mint", "application-vnd.oasis.opendocument.spreadsheet"),
-        "DB": ("sky", "application-vnd.sqlite3 application-x-sqlite3"),
+        "DB": ("sky", "application-vnd.sqlite3 application-x-sqlite3 application-x-sqlite2 "
+                      "application-x-kexiproject-sqlite application-x-kexiproject-sqlite2 application-x-kexiproject-sqlite3"),
+        "ODB": ("mint", "application-vnd.oasis.opendocument.database"),
+        "XLSB": ("sage", "application-vnd.ms-excel.sheet.binary.macroenabled.12"),
+        "XLSM": ("sage", "application-vnd.ms-excel.sheet.macroenabled.12"),
+        "XLTM": ("sage", "application-vnd.ms-excel.template.macroenabled.12"),
+        "XLAM": ("sage", "application-vnd.ms-excel.addin.macroenabled.12"),
     },
     "chart": {
         "PPT": ("peach", "application-vnd.ms-powerpoint"),
-        "PPTX": ("peach", "application-vnd.openxmlformats-officedocument.presentationml.presentation"),
+        "PPTX": ("peach", "application-vnd.openxmlformats-officedocument.presentationml.presentation application-vnd.ms-powerpoint.12"),
+        "PPTM": ("peach", "application-vnd.ms-powerpoint.presentation.macroenabled.12"),
+        "PPSM": ("peach", "application-vnd.ms-powerpoint.slideshow.macroenabled.12"),
+        "POTM": ("peach", "application-vnd.ms-powerpoint.template.macroenabled.12"),
+        "PPAM": ("peach", "application-vnd.ms-powerpoint.addin.macroenabled.12"),
+        "SLDM": ("peach", "application-vnd.ms-powerpoint.slide.macroenabled.12"),
         "ODP": ("honey", "application-vnd.oasis.opendocument.presentation"),
     },
     "photo": {
@@ -240,9 +306,14 @@ FORMATS = {
         "PSD": ("iris", "image-vnd.adobe.photoshop image-x-psd"),
         "JXL": ("sky", "image-jxl"),
         "ICO": ("mint", "image-vnd.microsoft.icon image-x-icon"),
+        "AI": ("honey", "application-illustrator"),
+        "BLEND": ("peach", "application-x-blender"),
     },
     "audio": {
-        "MP3": ("rose", "audio-mpeg audio-mp3 audio-x-mp3"),
+        "MP3": ("rose", "audio-mpeg audio-mp3 audio-x-mp3 audio-x-mpeg"),
+        "MP2": ("rose", "audio-mp2 audio-x-mp2"),
+        "CDA": ("iris", "application-x-cda"),
+        "ADPCM": ("mint", "audio-x-adpcm"),
         "M4A": ("lilac", "audio-mp4"),
         "WAV": ("mint", "audio-vnd.wave audio-wav audio-x-wav"),
         "FLAC": ("sky", "audio-flac audio-x-flac"),
@@ -364,6 +435,37 @@ def symbol(path):
             f'stroke-linecap="round"><path d="{path}"/></svg>')
 
 
+def large_icons():
+    """Shared, scalable assets for both themes."""
+    for mark, formats in FORMATS.items():
+        for label, (palette, names) in formats.items():
+            page = document(mark, label, palette)
+            for name in names.split():
+                yield f"mimetypes/{name}.svg", page
+    for name in VIDEO_TYPES:
+        yield f"mimetypes/{name}.svg", VIDEO
+    for group, path in FOLDERS.items():
+        stroke = f'<path stroke-linejoin="round" stroke-linecap="round" d="{path}"/>'
+        emblem = ('  <g transform="translate(40 51) scale(2)" stroke="#faf8ff" '
+                  f'stroke-width="1.65">{stroke}</g>\n')
+        names = group.split()
+        cover = COVER % ("" if "folder" in names else emblem)
+        for name in names:
+            yield f"places/{name}.svg", cover
+    yield "places/user-trash.svg", trash(False)
+    yield "places/user-trash-full.svg", trash(True)
+
+
+def desktop_icons(theme):
+    # The system theme also supplies fallbacks for unknown types.
+    large = theme / "64x64"
+    for name, contents in large_icons():
+        (large / name).write_text(contents, encoding="utf-8")
+    for name in ("application-octet-stream", "none", "unknown", "application-x-zerosize"):
+        page = document("lines", "FILE", "slate")
+        (large / "mimetypes" / f"{name}.svg").write_text(page, encoding="utf-8")
+
+
 def generate(output):
     entries = []
 
@@ -381,26 +483,22 @@ def generate(output):
                  f'<path d="{path}" fill="none" stroke="#f1eaff" stroke-width="1.7" '
                  'stroke-linecap="round" stroke-linejoin="round"/></svg>')
         add(f"64x64/status/{name}.svg", badge)
-    for mark, formats in FORMATS.items():
-        for label, (palette, names) in formats.items():
-            page = document(mark, label, palette)
-            for name in names.split():
-                add(f"64x64/mimetypes/{name}.svg", page)
-    for name in VIDEO_TYPES:
-        add(f"64x64/mimetypes/{name}.svg", VIDEO)
+    for name, contents in large_icons():
+        add(f"64x64/{name}", contents)
     for name, path in ACTIONS.items():
         add(f"24x24/actions/{name}.svg", symbol(path))
     for group, path in FOLDERS.items():
-        stroke = f'<path stroke-linejoin="round" stroke-linecap="round" d="{path}"/>'
-        emblem = ('<g transform="translate(40 51) scale(2)" stroke="#faf8ff" '
-                  f'stroke-width="1.65">{stroke}</g>')
-        names = group.split()
-        cover = COVER % ("" if "folder" in names else emblem)
-        for name in names:
+        for name in group.split():
             add(f"24x24/places/{name}.svg", symbol(path))
-            add(f"64x64/places/{name}.svg", cover)
     (output / "icons.qrc").write_text(f'<RCC><qresource prefix="/icons">{"".join(entries)}</qresource></RCC>')
 
 
 if __name__ == "__main__":
-    generate(Path(sys.argv[1]))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--desktop", action="store_true", help="sync an existing Yoru Line theme directory")
+    parser.add_argument("output", type=Path)
+    args = parser.parse_args()
+    if args.desktop:
+        desktop_icons(args.output)
+    else:
+        generate(args.output)
