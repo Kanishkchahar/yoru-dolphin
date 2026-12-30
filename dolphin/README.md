@@ -6,7 +6,7 @@ Yoru Dolphin pairs a dark violet file view with two borderless, opaque panels. P
 
 In Icons view, a lavender mark above the focused icon leaves room for long filenames. Details view uses an outline around the focused row. Both views use a soft violet fill for selected items. Rounded menus keep the native shortcuts, check marks and submenu arrows. The slim scrollbar keeps Breeze’s full drag area.
 
-The toolbar uses borderless lavender breadcrumbs. Press **Ctrl+L** to edit the path in a focused text field. With Yoru Line selected, Dolphin uses lavender folders, matching Places symbols and toolbar icons. Video files without thumbnails use a lavender play icon. Other applications keep the desktop icons. If you use another icon theme, Dolphin keeps that theme.
+The toolbar uses borderless lavender breadcrumbs. Press **Ctrl+L** to edit the path in a focused text field. With Yoru Line selected, Dolphin uses lavender folders, matching Places symbols and toolbar icons. Favorites, Network and locked folders have distinct emblems, and a lifted lid shows when Trash contains files. Video files without thumbnails use a lavender play icon. If you use another icon theme, Dolphin keeps that theme.
 
 KDE generates folder collages separately using the desktop icon theme. For plain lavender folders, uncheck **Folders** in Dolphin’s **Previews** settings. Leave the image formats checked to keep previews of individual pictures. The installer preserves your preview choices.
 
@@ -64,5 +64,7 @@ The data, configuration and state locations respect XDG directories. The plugin 
 This restores the original files and settings recorded in `~/.local/state/yoru-dolphin/` on the first install. Files or settings edited later are kept. Reopen Dolphin afterwards. If you were already using a manually installed version, removal returns to that version. After `--all`, the main uninstaller includes this step automatically for a new Dolphin installation. Use `./uninstall.sh --dolphin` to include an independently installed theme.
 
 ## Development
+
+[icons.py](icons.py) generates the shared folder, Trash and file artwork. Run `python3 dolphin/icons.py --desktop icons/Yoru-Line` from the repository root after changing these designs. Commit the updated SVG files with the generator. Run `./install.sh --icons-only` to refresh the desktop and `./dolphin/install.py` to rebuild Dolphin’s embedded copy.
 
 Run `./dolphin/build.sh /tmp/yoru-build` to build into a separate directory. The outputs are `styles/YoruPlaces.so` and `kf6/overlayicon/YoruOverlays.so` inside that directory. The source uses Qt’s Breeze proxy style and keeps KDE’s original Places delegate for input and device operations. The toolbar layout targets Dolphin 26.12. Check the toolbar after major upgrades because KDE may migrate older XML layouts.
