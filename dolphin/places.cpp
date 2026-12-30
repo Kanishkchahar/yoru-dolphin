@@ -1,6 +1,7 @@
 // Yoru Places. Keep KDE's native views and their item delegates.
 #include <KFilePlacesModel>
 #include <KFilePlacesView>
+#include <KLocalizedString>
 #include <KUrlNavigator>
 #include <QAbstractScrollArea>
 #include <QApplication>
@@ -8,9 +9,11 @@
 #include <QEvent>
 #include <QFontMetrics>
 #include <QGridLayout>
+#include <QLabel>
 #include <QLinearGradient>
 #include <QMenu>
 #include <QPainter>
+#include <QPainterPath>
 #include <QProxyStyle>
 #include <QScrollBar>
 #include <QStyleFactory>
@@ -23,7 +26,61 @@
 void installYoruPreview(QAbstractScrollArea* container);
 #endif
 
-static constexpr QColor panelBackground(0x16, 0x15, 0x23);
+static constexpr QColor panelBackground(0x12, 0x12, 0x1c);
+
+// Follow Dolphin's own empty-state label without replacing its text or input handling.
+class EmptyFolder final : public QWidget {
+    QLabel* message;
+    bool eventFilter(QObject* source, QEvent* event) override
+    {
+        if (source == message && (event->type() == QEvent::Show || event->type() == QEvent::Hide
+            || event->type() == QEvent::Move || event->type() == QEvent::Paint)) {
+            const auto area = message->geometry();
+            const bool show = message->isVisible() && area.top() >= height() + 22
+                && parentWidget()->width() >= width() + 20 && message->text() == i18nd("dolphin", "Folder is empty");
+            if (show)
+                move(area.center().x() - width() / 2, area.top() - height() - 10);
+            setVisible(show);
+        }
+        return false;
+    }
+    void paintEvent(QPaintEvent*) override
+    {
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing);
+        p.setPen(QPen(QColor("#9686c7"), 1.6, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        p.setBrush(QColor("#302945"));
+        QPainterPath back;
+        back.moveTo(24, 63);
+        back.lineTo(24, 29);
+        back.quadTo(24, 22, 31, 22);
+        back.lineTo(47, 22);
+        back.cubicTo(54, 22, 54, 29, 61, 29);
+        back.lineTo(84, 29);
+        back.quadTo(91, 29, 91, 36);
+        back.lineTo(91, 63);
+        back.closeSubpath();
+        p.drawPath(back);
+        p.setBrush(QColor("#44395f"));
+        p.drawRoundedRect(QRectF(20, 39, 75, 33), 7, 7);
+        p.setPen(QPen(QColor("#cdb9fb"), 1.8, Qt::SolidLine, Qt::RoundCap));
+        p.drawLine(50, 48, 65, 48);
+        for (auto point : {QPoint(75, 13), QPoint(105, 34), QPoint(10, 49)}) {
+            int r = point.x() == 75 ? 5 : 3;
+            p.drawLine(point - QPoint(r, 0), point + QPoint(r, 0));
+            p.drawLine(point - QPoint(0, r), point + QPoint(0, r));
+        }
+    }
+public:
+    explicit EmptyFolder(QLabel* label) : QWidget(label->parentWidget()), message(label)
+    {
+        setAttribute(Qt::WA_TransparentForMouseEvents);
+        setFixedSize(116, 80);
+        hide();
+        connect(message, &QObject::destroyed, this, &QObject::deleteLater);
+        message->installEventFilter(this);
+    }
+};
 
 // KFilePlacesView needs its private delegate for device actions and selection.
 // Paint only the section labels without intercepting input.
@@ -63,7 +120,7 @@ class PlacesOverlay final : public QWidget {
                 continue;
             r.adjust(0, 0, 0, -row);
             p.fillRect(r, panelBackground);
-            p.setPen(QColor("#a8a2c4"));
+            p.setPen(QColor("#baa9e2"));
             const auto bounds = r.adjusted(8, 0, -8, 0);
             const auto label = metrics.elidedText(title, Qt::ElideRight, bounds.width());
             const auto align = QStyle::visualAlignment(direction, Qt::AlignLeft);
@@ -107,7 +164,7 @@ public:
         if (auto v = d->findChild<KFilePlacesView*>()) {
             v->viewport()->setProperty("yoruPlaces", true);
             v->setStyleSheet("KFilePlacesView {padding-top: 12px; padding-bottom: 12px; border: 0; "
-                             "background: transparent; color: #e1def1; }");
+                             "background: transparent; color: #deddeb; }");
             v->setSpacing(3);
             new PlacesOverlay(v);
             v->setFrameShape(QFrame::NoFrame);
@@ -124,7 +181,7 @@ public:
                     : QString::number(qRound(font.pixelSize() * scale)) + "px";
             };
             dock->widget()->setStyleSheet(QStringLiteral(R"(
-                InformationPanelContent > QTextEdit { color: #e7dfff; font-size: %2; }
+                InformationPanelContent > QTextEdit { color: #eae4ff; font-size: %2; }
                 InformationPanelContent > KSeparator {
                     border: none;
                     background: #2d2a40;
@@ -133,9 +190,9 @@ public:
                     color: #f3efff;
                     font-size: %1;
                 }
-                Baloo--FileMetaDataWidget QLabel[objectName^="L_"] { color: #a8a4bf; }
+                Baloo--FileMetaDataWidget QLabel[objectName^="L_"] { color: #b4b1c7; }
                 KCommentWidget QPlainTextEdit {
-                    background: #201e30;
+                    background: #1c1b2a;
                     border: 1px solid #2c293d;
                     border-radius: 8px;
                     padding: 5px;
@@ -173,7 +230,7 @@ class YoruStyle final : public QProxyStyle {
         if (focus && tile) {
             // Keep the focus mark clear of full-width captions.
             const qreal width = qMin(40.0, rect.width() / 4);
-            p.setBrush(QColor(selected ? "#deceff" : "#bda4ef"));
+            p.setBrush(QColor(selected ? "#e2d5ff" : "#c5a7ff"));
             p.drawRoundedRect(QRectF(rect.center().x() - width / 2, rect.top(), width, 3), 1.5, 1.5);
             p.setBrush(selected ? QBrush(Qt::NoBrush) : QBrush(QColor(196, 167, 231, 14)));
         } else if (focus) {
@@ -182,7 +239,7 @@ class YoruStyle final : public QProxyStyle {
         } else {
             if (selected && !tile)
                 p.setPen(QColor("#7562a1"));
-            p.setBrush(selected ? (hovered ? QColor("#473c64") : QColor("#3a3254")) : QColor("#29263c"));
+            p.setBrush(selected ? (hovered ? QColor("#4a3e6a") : QColor("#40355f")) : QColor("#242234"));
         }
         p.drawRoundedRect(rect, radius, radius);
         p.restore();
@@ -258,7 +315,7 @@ public:
                 p->save();
                 p->setRenderHint(QPainter::Antialiasing);
                 p->setPen(Qt::NoPen);
-                p->setBrush(QColor("#41365d"));
+                p->setBrush(QColor("#40355f"));
                 p->drawRoundedRect(item->rect, 7, 7);
                 p->restore();
                 // Let Breeze handle the shortcut column, check marks and submenu arrows.
@@ -282,13 +339,15 @@ public:
     void drawPrimitive(PrimitiveElement pe, const QStyleOption* option, QPainter* p,
         const QWidget* widget = nullptr) const override
     {
-        if ((pe == PE_PanelMenu || pe == PE_FrameMenu) && qobject_cast<const QMenu*>(widget)) {
-            if (pe == PE_PanelMenu) {
+        if (widget && (pe == PE_PanelTipLabel ||
+            ((pe == PE_PanelMenu || pe == PE_FrameMenu) && qobject_cast<const QMenu*>(widget)))) {
+            if (pe != PE_FrameMenu) {
                 p->save();
                 p->setRenderHint(QPainter::Antialiasing);
-                p->setBrush(QColor("#201e31"));
-                p->setPen(QColor("#403954"));
-                p->drawRoundedRect(QRectF(widget->rect()).adjusted(.5, .5, -.5, -.5), 12, 12);
+                p->setBrush(QColor("#1e1c2c"));
+                p->setPen(QColor("#49405f"));
+                const int radius = pe == PE_PanelTipLabel ? 7 : 12;
+                p->drawRoundedRect(QRectF(widget->rect()).adjusted(.5, .5, -.5, -.5), radius, radius);
                 p->restore();
             }
             return;
@@ -318,8 +377,8 @@ public:
                 p->setRenderHint(QPainter::Antialiasing);
                 p->setPen(Qt::NoPen);
                 QLinearGradient fill(area.topLeft(), area.topRight());
-                fill.setColorAt(0, selected ? QColor("#453760") : QColor("#28243c"));
-                fill.setColorAt(1, selected ? QColor("#342d4e") : QColor("#242136"));
+                fill.setColorAt(0, selected ? QColor("#493b69") : QColor("#252236"));
+                fill.setColorAt(1, selected ? QColor("#302945") : QColor("#1f1d2e"));
                 p->setBrush(fill);
                 p->drawRoundedRect(area, 9, 9);
                 p->restore();
@@ -343,11 +402,22 @@ public:
     void polish(QWidget* w) override
     {
         QProxyStyle::polish(w);
-        if (qobject_cast<QMenu*>(w))
+        if (qobject_cast<QMenu*>(w) || w->inherits("QTipLabel"))
             w->setAttribute(Qt::WA_TranslucentBackground);
+        if (auto label = qobject_cast<QLabel*>(w); label && label->parentWidget()
+            && label->parentWidget()->inherits("KItemListContainer") && !label->property("yoruEmpty").toBool()) {
+            label->setProperty("yoruEmpty", true);
+            new EmptyFolder(label);
+        }
+        if (w->inherits("KItemListRoleEditor") && !w->property("yoruRename").toBool()) {
+            w->setProperty("yoruRename", true);
+            w->setStyleSheet("KItemListRoleEditor { background: #1e1c2c; color: #f3efff;"
+                             " border: 1px solid #ad97df; border-radius: 5px;"
+                             " selection-background-color: #54427b; selection-color: white; }");
+        }
         if (w->inherits("DolphinStatusBar")) {
             auto palette = w->palette();
-            palette.setColor(QPalette::WindowText, QColor("#afa9c6"));
+            palette.setColor(QPalette::WindowText, QColor("#b5b2c9"));
             w->setPalette(palette);
             auto font = QApplication::font(w);
             if (font.pointSizeF() > 0)
@@ -361,22 +431,24 @@ public:
             palette.setColor(QPalette::Highlight, QColor("#aa95df"));
             w->setPalette(palette);
         }
-        if (auto view = qobject_cast<QAbstractScrollArea*>(w); view && view->inherits("KItemListContainer")) {
+        if (auto view = qobject_cast<QAbstractScrollArea*>(w); view &&
+            (view->inherits("KItemListContainer") || view->inherits("KFilePlacesView") || view->inherits("InformationPanel"))) {
 #ifdef YORU_PREVIEW
-            installYoruPreview(view);
+            if (view->inherits("KItemListContainer"))
+                installYoruPreview(view);
 #endif
             QTimer::singleShot(0, view, [view] {
                 // Match the viewport's reserved width and keep the full drag target.
                 const int extent = view->style()->pixelMetric(PM_ScrollBarExtent, nullptr, view);
-                const int inset = qMax(0, (extent - 6) / 2);
+                const int inset = qMax(0, (extent - 4) / 2);
                 const auto style = QStringLiteral(R"(
                     QScrollBar { border: none; background: transparent; }
                     QScrollBar:vertical { width: %1px; margin: 4px 0; }
                     QScrollBar:horizontal { height: %1px; margin: 0 4px; }
-                    QScrollBar::handle { background: #665b89; border-radius: 3px; }
+                    QScrollBar::handle { background: #594e77; border-radius: 2px; }
                     QScrollBar::handle:vertical { min-height: 30px; margin: 0 %2px; }
                     QScrollBar::handle:horizontal { min-width: 30px; margin: %2px 0; }
-                    QScrollBar::handle:hover { background: #ab96dd; }
+                    QScrollBar::handle:hover { background: #a18ad5; }
                     QScrollBar::add-line, QScrollBar::sub-line { width: 0; height: 0; }
                     QScrollBar::add-page, QScrollBar::sub-page { background: transparent; }
                 )").arg(extent).arg(inset);
@@ -393,7 +465,7 @@ public:
                 bar->setProperty("yoruToolbar", true);
                 bar->setStyleSheet(R"(
                     QToolBar#mainToolBar {
-                        background: #181726;
+                        background: #12121c;
                         border: none;
                         padding: 7px;
                         spacing: 4px;
@@ -404,13 +476,13 @@ public:
                         padding: 4px;
                         border-radius: 9px;
                     }
-                    QToolBar#mainToolBar > QToolButton:hover { background: #29253e; }
+                    QToolBar#mainToolBar > QToolButton:hover { background: #252236; }
                     QToolBar#mainToolBar > QToolButton:checked,
-                    QToolBar#mainToolBar > QToolButton:pressed { background: #41365e; }
+                    QToolBar#mainToolBar > QToolButton:pressed { background: #40355f; }
                     QToolBar#mainToolBar > QToolButton:focus { border: 1px solid #ab96dd; }
                     QToolBar#mainToolBar > QToolButton::menu-indicator { image: none; }
                     DolphinUrlNavigator, DolphinUrlNavigator > QAbstractButton {
-                        color: #d4c0fa;
+                        color: #cfb5ff;
                     }
                 )");
             });

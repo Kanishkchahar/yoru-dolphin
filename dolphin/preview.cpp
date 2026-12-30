@@ -16,11 +16,21 @@
 #include <QVBoxLayout>
 #ifdef YORU_MEDIA
 #include <QMediaPlayer>
+#include <QSlider>
+#include <QSignalBlocker>
 #include <QVideoWidget>
 #include <QAudioOutput>
 #endif
 
 namespace {
+#ifdef YORU_MEDIA
+QString elapsed(qint64 ms)
+{
+    const auto seconds = ms / 1000;
+    return QString("%1:%2").arg(seconds / 60).arg(seconds % 60, 2, 10, QChar('0'));
+}
+#endif
+
 QLabel* label(const QString& text)
 {
     auto result = new QLabel;
@@ -38,24 +48,33 @@ void preview(QWidget* view, const KFileItem& item)
     dialog->setWindowTitle(item.name());
     dialog->setWindowModality(Qt::WindowModal);
     dialog->setStyleSheet(R"(
-        QDialog#yoruPreview { background: #1b1a2b; }
-        #yoruPreview QLabel { color: #dfdcef; }
+        QDialog#yoruPreview { background: #191925; }
+        #yoruPreview QLabel { color: #e8e6f5; }
         #yoruPreview QLabel#metadata { color: #bfb3de; }
-        #yoruPreview QPlainTextEdit { background: #151421; color: #ece6ff; border: 0; padding: 14px; }
-        #yoruPreview QPushButton { background: #41365d; color: #f0eaff; border-radius: 8px; padding: 7px 18px; }
-        #yoruPreview QPushButton:hover { background: #584977; }
+        #yoruPreview QPlainTextEdit { background: #12121c; color: #e8e6f5; border: 0; padding: 14px; }
+        #yoruPreview QPushButton { background: #40355f; color: #f0eaff; border-radius: 8px; padding: 7px 18px; }
+        #yoruPreview QPushButton:hover { background: #504372; }
+        #yoruPreview QSlider::groove:horizontal { height: 4px; border-radius: 2px; background: #443b60; }
+        #yoruPreview QSlider::sub-page:horizontal { background: #b99cf3; border-radius: 2px; }
+        #yoruPreview QSlider::handle:horizontal { background: #e2d5ff; margin: -4px 0; width: 12px; border-radius: 6px; }
     )");
     auto layout = new QVBoxLayout(dialog);
     layout->setContentsMargins(18, 16, 18, 14);
     layout->setSpacing(12);
     auto area = view->screen()->availableSize();
     const auto size = QSize(860, 590).boundedTo(area * .85);
-    const auto bounds = size - QSize(40, 90);
+    const auto mime = QMimeDatabase().mimeTypeForName(item.mimetype());
+    int reservedHeight = 90;
+#ifdef YORU_MEDIA
+    const bool media = mime.name().startsWith("video/") || mime.name().startsWith("audio/");
+    if (media)
+        reservedHeight += 48;
+#endif
+    const auto bounds = (size - QSize(40, reservedHeight)).expandedTo(QSize(1, 1));
     dialog->resize(size);
     auto close = new QShortcut(QKeySequence(Qt::Key_Space), dialog);
     close->setAutoRepeat(false);
     QObject::connect(close, &QShortcut::activated, dialog, &QDialog::close);
-    const auto mime = QMimeDatabase().mimeTypeForName(item.mimetype());
     const auto path = item.url().toLocalFile();
     auto body = label("Loading preview…");
     body->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Ignored);
@@ -92,13 +111,56 @@ void preview(QWidget* view, const KFileItem& item)
         QObject::connect(job, &KIO::PreviewJob::failed, body, [body] { body->setText("No preview available for this file."); });
         QObject::connect(dialog, &QObject::destroyed, job, [job] { job->kill(); });
 #ifdef YORU_MEDIA
-        if (mime.name().startsWith("video/") || mime.name().startsWith("audio/")) {
+        if (media) {
+            auto controls = new QHBoxLayout;
+            layout->insertLayout(1, controls);
             auto play = new QPushButton("Play");
             play->setFocusPolicy(Qt::NoFocus);
             play->setAutoDefault(false);
-            footer->insertWidget(1, play);
+            controls->addWidget(play);
+            auto seek = new QSlider(Qt::Horizontal);
+            seek->setAccessibleName("Playback position");
+            seek->setEnabled(false);
+            seek->setRange(0, 10000);
+            seek->setPageStep(500);
+            seek->setSingleStep(50);
+            seek->setTracking(false);
+            controls->addWidget(seek, 1);
+            auto clock = label("0:00 / 0:00");
+            controls->addWidget(clock);
+            auto volume = new QSlider(Qt::Horizontal);
+            volume->setAccessibleName("Volume");
+            volume->setRange(0, 100);
+            volume->setFixedWidth(90);
+            volume->setValue(70);
+            controls->addWidget(label("Volume"));
+            controls->addWidget(volume);
             auto player = new QMediaPlayer(dialog);
-            player->setAudioOutput(new QAudioOutput(player));
+            auto audio = new QAudioOutput(player);
+            player->setAudioOutput(audio);
+            audio->setVolume(volume->value() / 100.f);
+            QObject::connect(volume, &QSlider::valueChanged, audio, [audio](int value) {
+                audio->setVolume(value / 100.f);
+            });
+            auto updatePosition = [player, seek, clock] {
+                auto duration = player->duration();
+                seek->setEnabled(player->isSeekable() && duration > 0);
+                if (seek->isSliderDown())
+                    return;
+                const QSignalBlocker block(seek);
+                seek->setValue(duration > 0 ? int(player->position() * seek->maximum() / duration) : 0);
+                clock->setText(elapsed(player->position()) + " / " + elapsed(duration));
+            };
+            QObject::connect(player, &QMediaPlayer::durationChanged, dialog, updatePosition);
+            QObject::connect(player, &QMediaPlayer::positionChanged, dialog, updatePosition);
+            QObject::connect(player, &QMediaPlayer::seekableChanged, dialog, updatePosition);
+            QObject::connect(seek, &QSlider::sliderMoved, dialog, [=](int value) {
+                clock->setText(elapsed(player->duration() * value / seek->maximum()) + " / " + elapsed(player->duration()));
+            });
+            QObject::connect(seek, &QSlider::valueChanged, dialog, [player, seek](int value) {
+                if (player->isSeekable())
+                    player->setPosition(player->duration() * value / seek->maximum());
+            });
             QObject::connect(play, &QPushButton::clicked, dialog, [=] {
                 if (player->source().isEmpty()) {
                     if (mime.name().startsWith("video/")) {

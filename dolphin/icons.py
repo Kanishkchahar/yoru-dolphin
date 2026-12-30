@@ -59,24 +59,35 @@ FOLDERS = {
                       "M8 10V7a4 4 0 0 1 8 0v3M12 14v3"),
 }
 
-COVER = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" fill="none">
+# Back gradient, front gradient, rim and paper. Small sidebar symbols stay monochrome.
+LAVENDER = ("#9d90d8", "#595188", "#c6b6fa", "#a698e2", "#8176c5", "#e3d8ff", "#eeeaff")
+FOLDER_COLORS = {
+    "folder-download": ("#70baa9", "#3a746f", "#a6ebcf", "#72c4af", "#4b9896", "#d4fff0", "#e4fff6"),
+    "folder-documents": ("#7ba7df", "#445e98", "#b2d8ff", "#86b4ee", "#6085cc", "#dbecff", "#eaf5ff"),
+    "folder-image": ("#d88ca8", "#8a4c76", "#ffc0d1", "#e69cb7", "#bd709b", "#ffe0e7", "#fff0f6"),
+}
+
+
+def folder_cover(colors, emblem):
+    back, base, top, middle, bottom, rim, paper = colors
+    return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" fill="none">
   <defs>
     <linearGradient id="back" x2="0" y2="1">
-      <stop stop-color="#9d90d8"/><stop offset="1" stop-color="#595188"/>
+      <stop stop-color="{back}"/><stop offset="1" stop-color="{base}"/>
     </linearGradient>
     <linearGradient id="front" x1=".25" y1="0" x2=".55" y2="1">
-      <stop stop-color="#c6b6fa"/><stop offset=".33" stop-color="#a698e2"/>
-      <stop offset="1" stop-color="#8176c5"/>
+      <stop stop-color="{top}"/><stop offset=".33" stop-color="{middle}"/>
+      <stop offset="1" stop-color="{bottom}"/>
     </linearGradient>
     <linearGradient id="rim" x2="0" y2="1">
-      <stop stop-color="#e3d8ff"/><stop offset=".6" stop-color="#c6b6fa" stop-opacity=".1"/>
+      <stop stop-color="{rim}"/><stop offset=".6" stop-color="{top}" stop-opacity=".1"/>
     </linearGradient>
   </defs>
   <path fill="url(#back)" d="M15 32q0-12 12-12h20c9 0 10 9 19 9h35q12 0 12 12v44H15Z"/>
-  <rect x="21" y="35" width="86" height="41" rx="6" fill="#eeeaff"/>
+  <rect x="21" y="35" width="86" height="41" rx="6" fill="{paper}"/>
   <path fill="url(#front)" stroke="url(#rim)" stroke-width="1.1"
         d="M12 58q0-12 12-12h29c10 0 10-7 20-7h31q12 0 12 12v46q0 12-12 12H24q-12 0-12-12Z"/>
-%s</svg>
+{emblem}</svg>
 """
 
 
@@ -464,7 +475,8 @@ def large_icons():
         emblem = ('  <g transform="translate(40 51) scale(2)" stroke="#faf8ff" '
                   f'stroke-width="1.65">{stroke}</g>\n')
         names = group.split()
-        cover = COVER % ("" if "folder" in names else emblem)
+        colors = FOLDER_COLORS.get(names[0], LAVENDER)
+        cover = folder_cover(colors, "" if "folder" in names else emblem)
         for name in names:
             yield f"places/{name}.svg", cover
     yield "places/user-trash.svg", trash(False)

@@ -18,6 +18,23 @@ ROOT = Path(__file__).resolve().parents[1] / "dolphin"
 class DolphinTheme(unittest.TestCase):
     @unittest.skipUnless(all(shutil.which(tool) for tool in ("c++", "pkg-config", "git")),
                          "needs a compiler, pkg-config and Git")
+    def test_file_tools(self):
+        flags = subprocess.run(["pkg-config", "--cflags", "--libs", "Qt6Gui"], capture_output=True, text=True)
+        if flags.returncode:
+            self.skipTest("needs Qt6Gui development packages")
+        with tempfile.TemporaryDirectory() as temp:
+            binary = Path(temp) / "filetools"
+            subprocess.run(["c++", "-std=c++20", "-fPIC", "-I", ROOT,
+                            Path(__file__).with_name("dolphin_filetools.cpp"), "-o", binary,
+                            *shlex.split(flags.stdout)], check=True)
+            env = dict(HOME=temp, PATH=os.environ["PATH"], GIT_CONFIG_NOSYSTEM="1")
+            subprocess.run(["git", "init", "-q"], cwd=temp, env=env, check=True)
+            subprocess.run(["git", "remote", "add", "origin", "git@github.com:example/notes.git"],
+                           cwd=temp, env=env, check=True)
+            subprocess.run([binary], cwd=temp, env=env, check=True)
+
+    @unittest.skipUnless(all(shutil.which(tool) for tool in ("c++", "pkg-config", "git")),
+                         "needs a compiler, pkg-config and Git")
     def test_project_and_git_badges(self):
         flags = subprocess.run(["pkg-config", "--cflags", "--libs", "Qt6Core", "libgit2"],
                                capture_output=True, text=True)
@@ -65,6 +82,25 @@ class DolphinTheme(unittest.TestCase):
                 rgb = colors["Colors:" + section][key].split(",")
                 self.assertEqual(len(rgb), 3)
                 self.assertTrue(all(0 <= int(c) <= 255 for c in rgb))
+
+    def test_palette_contrast(self):
+        colors = configparser.ConfigParser()
+        colors.read(ROOT / "YoruDolphin.colors")
+
+        def luminance(rgb):
+            channels = [int(value) / 255 for value in rgb.split(",")]
+            linear = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in channels]
+            return sum(weight * value for weight, value in zip((0.2126, 0.7152, 0.0722), linear))
+
+        # Keep links and status messages readable even when a row is selected.
+        for section in colors.sections():
+            if not section.startswith("Colors:"):
+                continue
+            background = luminance(colors[section]["BackgroundNormal"])
+            for key, value in colors[section].items():
+                if key.startswith("foreground"):
+                    with self.subTest(section=section, key=key):
+                        self.assertGreaterEqual((luminance(value) + 0.05) / (background + 0.05), 4.5)
 
     def test_toolbar(self):
         gui = ET.parse(ROOT / "dolphinui.rc")

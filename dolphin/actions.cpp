@@ -7,8 +7,13 @@
 #include <QCryptographicHash>
 #include <QDir>
 #include <QFutureWatcher>
-#include <QImageReader>
-#include <QImageWriter>
+#include <QComboBox>
+#include <QDesktopServices>
+#include <QDialogButtonBox>
+#include <QFormLayout>
+#include <QLabel>
+#include <QSpinBox>
+#include "filetools.h"
 #include <QMenu>
 #include <QMessageBox>
 #include <QProcess>
@@ -54,25 +59,73 @@ QString checksum(const QString& path)
     return "SHA-256\n" + QString::fromLatin1(hash.result().toHex());
 }
 
-QString convert(const QString& path, const QByteArray& format)
+void exportDialog(QWidget* parent, const QStringList& paths, const QList<QByteArray>& formats)
 {
-    QImageReader reader(path);
-    reader.setAutoTransform(true);
-    const auto image = reader.read();
-    if (image.isNull())
-        return reader.errorString();
-    const QFileInfo source(path);
-    const QString target = source.absolutePath() + "/" + source.completeBaseName() + "." + QString::fromLatin1(format);
-    // Never replace the input or another file, even if two conversions race.
-    QFile output(target);
-    if (!output.open(QIODevice::WriteOnly | QIODevice::NewOnly))
-        return "Could not create " + target + "\n" + output.errorString();
-    QImageWriter writer(&output, format);
-    if (!writer.write(image) || !output.flush()) {
-        output.remove();
-        return "Conversion failed. " + writer.errorString();
-    }
-    return "Saved " + target;
+    auto dialog = new QDialog(parent);
+    dialog->setAttribute(Qt::WA_DeleteOnClose);
+    dialog->setWindowTitle("Export Images");
+    auto form = new QFormLayout(dialog);
+    form->setContentsMargins(20, 18, 20, 18);
+    form->setSpacing(12);
+    auto format = new QComboBox;
+    for (const QByteArray& type : {QByteArray("webp"), QByteArray("jpg"), QByteArray("png")})
+        if (formats.contains(type))
+            format->addItem(QString::fromLatin1(type.toUpper()), type);
+    form->addRow("Format", format);
+    auto size = new QSpinBox;
+    size->setRange(0, 32768);
+    size->setSpecialValueText("Original size");
+    size->setSuffix(" px");
+    size->setSingleStep(100);
+    form->addRow("Longest side", size);
+    auto quality = new QSpinBox;
+    quality->setRange(1, 100);
+    quality->setValue(82);
+    quality->setSuffix("%");
+    form->addRow("Quality", quality);
+    auto help = new QLabel;
+    help->setWordWrap(true);
+    help->setMinimumWidth(320);
+    auto update = [=] {
+        const auto type = format->currentData().toByteArray();
+        quality->setEnabled(type != "png");
+        QString message = "Saves a copy beside each original. Images keep their proportions and never scale up. ";
+        if (type == "png")
+            message += "PNG uses lossless compression.";
+        else if (type == "jpg")
+            message += "JPG replaces transparency with white.";
+        else
+            message += "Lower quality can reduce file size.";
+        help->setText(message + " Animated images use the first frame.");
+    };
+    QObject::connect(format, &QComboBox::currentIndexChanged, dialog, update);
+    update();
+    form->addRow(help);
+    auto buttons = new QDialogButtonBox(QDialogButtonBox::Cancel);
+    buttons->addButton(paths.size() == 1 ? "Export Copy" : QString("Export %1 Copies").arg(paths.size()),
+                       QDialogButtonBox::AcceptRole);
+    form->addRow(buttons);
+    QObject::connect(buttons, &QDialogButtonBox::rejected, dialog, &QDialog::reject);
+    QObject::connect(buttons, &QDialogButtonBox::accepted, dialog, [=] {
+        const Yoru::ExportOptions options{format->currentData().toByteArray(), size->value(), quality->value(), true};
+        dialog->accept();
+        background(parent, [paths, options] { return Yoru::exportImages(paths, options); });
+    });
+    dialog->open();
+}
+
+void openGitHub(QWidget* parent, const QString& dir)
+{
+    auto watcher = new QFutureWatcher<QUrl>(parent);
+    QObject::connect(watcher, &QFutureWatcher<QUrl>::finished, watcher, [parent, watcher] {
+        const auto url = watcher->result();
+        watcher->deleteLater();
+        if (!url.isValid())
+            report(parent, "No GitHub origin or upstream found for this item.");
+        else if (!QDesktopServices::openUrl(url))
+            report(parent, "Could not open " + url.toString());
+    });
+    watcher->setFuture(QtConcurrent::run(Yoru::githubRepository, dir));
 }
 
 QString repositoryRoot(QString path)
@@ -119,11 +172,22 @@ public:
 #endif
 #ifdef YORU_MENU
         QStringList paths;
-        for (const auto& entry : items)
+        bool images = true;
+        for (const auto& entry : items) {
             paths << entry.url().toLocalFile();
+            images = images && entry.isRegularFile() && !entry.isLink() && entry.mimetype().startsWith("image/");
+        }
         menu->addAction(QIcon::fromTheme("edit-copy"), single ? "Copy Full Path" : "Copy Full Paths",
                         [paths] { QApplication::clipboard()->setText(paths.join('\n')); });
+        menu->addAction(QIcon::fromTheme("insert-link"), single ? "Copy as Markdown Link" : "Copy as Markdown Links",
+                        [paths] {
+                            QStringList links;
+                            for (const auto& path : paths)
+                                links << Yoru::markdownLink(path);
+                            QApplication::clipboard()->setText(links.join('\n'));
+                        });
         if (single) {
+            menu->addSeparator();
             const QString dir = item.isDir() ? path : QFileInfo(path).absolutePath();
             add("Open in Kitty", "utilities-terminal", "kitty", {"--directory", dir});
             add("Open in VS Code", "vscode", "code", {path});
@@ -136,18 +200,25 @@ public:
                 else
                     launch(window, "dolphin", {root});
             });
+            if (!QStandardPaths::findExecutable("git").isEmpty())
+                menu->addAction(QIcon::fromTheme("internet-web-browser"), "Open on GitHub", [=] { openGitHub(window, dir); });
             if (item.isRegularFile() && !item.isLink()) {
                 menu->addAction(QIcon::fromTheme("document-encrypt"), "Calculate SHA-256", [=] {
                     background(window, [path] { return checksum(path); });
                 });
-                if (item.mimetype().startsWith("image/")) {
-                    auto formats = QImageWriter::supportedImageFormats();
-                    for (const QByteArray& format : {QByteArray("png"), QByteArray("jpg"), QByteArray("webp")}) {
-                        if (!formats.contains(format) || QFileInfo(path).suffix().toLower() == QString::fromLatin1(format))
-                            continue;
-                        menu->addAction(QIcon::fromTheme("image-x-generic"), "Save Copy as " + QString::fromLatin1(format.toUpper()),
-                                        [=] { background(window, [=] { return convert(path, format); }); });
-                    }
+            }
+        }
+        if (images) {
+            const auto formats = QImageWriter::supportedImageFormats();
+            menu->addSeparator();
+            menu->addAction(QIcon::fromTheme("transform-scale"), "Resize, Compress or Convert…",
+                            [=] { exportDialog(window, paths, formats); });
+            if (single) {
+                for (const QByteArray& format : {QByteArray("png"), QByteArray("jpg"), QByteArray("webp")}) {
+                    if (!formats.contains(format) || QFileInfo(path).suffix().toLower() == QString::fromLatin1(format))
+                        continue;
+                    menu->addAction(QIcon::fromTheme("image-x-generic"), "Save Copy as " + QString::fromLatin1(format.toUpper()),
+                                    [=] { background(window, [=] { return Yoru::exportImages(paths, {format}); }); });
                 }
             }
         }

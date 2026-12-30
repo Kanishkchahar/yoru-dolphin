@@ -1,12 +1,12 @@
 # Yoru Dolphin
 
-Yoru Dolphin pairs a dark violet file view with two borderless, opaque panels. Places uses small uppercase headings and a soft violet highlight for the current folder. Information scales the preview with the panel height and aligns file details in two columns beneath the filename. Both panels keep Dolphin’s own shortcuts, context menus and device controls.
+Yoru Dolphin uses the Midnight Lavender palette. The toolbar and both side panels share a deep midnight background. The file view is a shade lighter, with pale filenames and soft violet selections. Places uses small lavender headings. Information scales the preview with the panel height and aligns file details in two columns beneath the filename. Both panels keep Dolphin’s own shortcuts, context menus and device controls.
 
 ![Dolphin with the Yoru theme applied to sample folders](../docs/images/yoru-dolphin.png)
 
-In Icons view, a lavender mark above the focused icon leaves room for long filenames. Details view uses an outline around the focused row. Both views use a soft violet fill for selected items. Rounded menus keep the native shortcuts, check marks and submenu arrows. The slim scrollbar keeps Breeze’s full drag area.
+In Icons view, a lavender mark above the focused icon leaves room for long filenames. Details view uses an outline around the focused row. Both views use a soft violet fill for selected items. Rounded menus keep the native shortcuts, check marks and submenu arrows. Tooltips and inline renaming use matching dark surfaces. The slim scrollbar keeps Breeze’s full drag area. Empty folders show a lavender illustration above Dolphin’s translated message when space permits.
 
-The toolbar uses borderless lavender breadcrumbs. Press **Ctrl+L** to edit the path in a focused text field. With Yoru Line selected, Dolphin uses lavender folders, matching Places symbols and toolbar icons. Favorites, Network and locked folders have distinct emblems, and a lifted lid shows when Trash contains files. Video files without thumbnails use a lavender play icon. If you use another icon theme, Dolphin keeps that theme.
+The toolbar uses borderless lavender breadcrumbs. Press **Ctrl+L** to edit the path in a focused text field. With Yoru Line selected, Dolphin uses mint for Downloads, blue for Documents and rose for Pictures. Ordinary folders stay lavender and the small Places symbols stay monochrome. Favorites, Network and locked folders have distinct emblems, and a lifted lid shows when Trash contains files. Video files without thumbnails use a lavender play icon. If you use another icon theme, Dolphin keeps that theme.
 
 KDE generates folder collages separately using the desktop icon theme. For plain lavender folders, uncheck **Folders** in Dolphin’s **Previews** settings. Leave the image formats checked to keep previews of individual pictures. The installer preserves your preview choices.
 
@@ -26,7 +26,7 @@ With Yoru Line, local folders named `src`, `.git`, `build` and `node_modules` ge
 
 ## Install
 
-Use a Plasma 6 session with Dolphin, Breeze, Python 3, Bash, a C++20 compiler, pkg-config, Qt 6 development tools including moc and rcc, KDE Frameworks 6 KIO development headers and the KConfig command-line tools. On Arch the main packages are `dolphin breeze gcc pkgconf qt6-base kio kconfig python`. On Fedora use the corresponding development packages including `gcc-c++ qt6-qtbase-devel kf6-kio-devel pkgconf-pkg-config`.
+Use a Plasma 6 session with Dolphin, Breeze, Python 3, Bash, a C++20 compiler, pkg-config, Qt 6 development tools including moc and rcc, KDE Frameworks 6 KIO and KI18n development headers and the KConfig command-line tools. On Arch the main packages are `dolphin breeze gcc pkgconf qt6-base kio ki18n kconfig python`. On Fedora use the corresponding development packages including `gcc-c++ qt6-qtbase-devel kf6-kio-devel kf6-ki18n-devel pkgconf-pkg-config`.
 
 From the repository root, run the following as your desktop user.
 
@@ -49,11 +49,17 @@ Fresh installs leave these tools off. To enable all five, install Filelight and 
 
 | Feature | How to use it |
 | --- | --- |
-| `preview` | Select one local file and press **Space**. Press **Space** again or **Esc** to close. Text previews show up to 64 KiB. Other formats use KDE thumbnailers. Qt 6 Multimedia Widgets at build time adds a Play button for audio and video. |
+| `preview` | Select one local file and press **Space**. Press **Space** again or **Esc** to close. Text previews show up to 64 KiB. Other formats use KDE thumbnailers. With Qt 6 Multimedia Widgets installed at build time, press Play for audio or video, then drag the timeline to seek in supported files. Volume starts at 70% and changes only this preview. |
 | `menu` | Right-click local items and choose **Yoru Tools** to copy full paths. For one item you can also open the Git root, Kitty, VS Code or Neovim in Kitty. Launchers appear when installed. Regular files offer SHA-256, and images can be saved as new PNG, JPG or WebP files when Qt supports the format. Existing files stay intact. Ark supplies Dolphin’s usual Compress and Extract actions. |
 | `sizes` | Right-click a local folder and choose **Yoru Tools → Explore Folder Sizes** to open its interactive chart in Filelight. |
 | `projects` | With Yoru Line, local folders get a badge for the first detected project type. Detection checks Node.js (`package.json`), Python (`pyproject.toml`, `requirements.txt`, `setup.py`), Docker (Dockerfile or Compose files), then Terraform (`*.tf` or `*.tf.json`). |
 | `git` | With Yoru Line, an amber pencil marks modified files, a green check marks staged files, a blue question mark indicates untracked files and a rose exclamation mark flags conflicts. Unstaged edits take priority over staged edits. Clean files stay unmarked. |
+
+### Yoru Tools shortcuts
+
+- **Copy as Markdown Link** copies a local file or folder link for Obsidian. With multiple items the clipboard gets one link per line. The links use absolute file URLs on this computer.
+- **Open on GitHub** uses the Git command-line tool to read the selected item’s repository. It checks the local origin and then upstream, and opens a clean GitHub HTTPS address in the default browser.
+- **Resize, Compress or Convert…** works with one or more local images. Choose WebP, JPG or PNG and optionally limit the longest side in pixels. Lower JPG or WebP quality for smaller copies. PNG is lossless. Images keep their proportions, JPG uses a white background for transparency, and animations export the first frame. Each copy gets an `-export` suffix and a number if needed. The quick **Save Copy as** actions keep the original stem and refuse to overwrite a file.
 
 The badges update in the background. File watches are limited in large directories. The plugins skip symbolic links when checking badges and never write project metadata or stage changes.
 
