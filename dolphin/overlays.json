@@ -1,0 +1,7 @@
+{
+  "KPlugin": {
+    "Name": "Yoru Badges",
+    "Description": "Folder and Git status badges for Yoru Dolphin",
+    "Icon": "org.kde.dolphin"
+  }
+}

@@ -15,10 +15,25 @@ ACTIONS = {
 }
 
 BADGES = {
+    "yoru-python": "M6 6h5q4 0 4 4t-4 4H6m0-8v12m9-3 2 3 3-6m-3 6-2 2",
+    "yoru-node": "M6 17V7l8 10V7M18 7v7q0 3-2 3",
+    "yoru-docker": "M4 12h16q-1 6-9 6-5 0-7-6ZM7 9h1m3 0h1m3 0h1m-5-3h1",
+    "yoru-terraform": "M5 6l6 3v5l-6-3ZM13 9l6-3v5l-6 3Zm-2 7 6-3v5l-6 3Z",
+    "yoru-modified": "M6 18l1-4L16 5l3 3-9 9ZM14 7l3 3",
+    "yoru-staged": "M5 12l5 5 9-10",
+    "yoru-untracked": "M8 9a4 4 0 1 1 6 3.5q-2 1-2 2.5M12 18v.3",
+    "yoru-conflict": "M12 6v8m0 4v.2",
     "yoru-source": "M8 8l-4 4 4 4m8-8 4 4-4 4M13.5 6l-3 12",
     "yoru-branch": "M8 9v6M8 14c0-3 8 0 8-5M10 7a2 2 0 1 0-4 0 2 2 0 1 0 4 0M18 7a2 2 0 1 0-4 0 2 2 0 1 0 4 0M10 17a2 2 0 1 0-4 0 2 2 0 1 0 4 0",
     "yoru-build": "M5 18l9-9M8 8l3-3h2l6 6-3 3-6-6ZM5 18l1 1 9-9",
     "yoru-modules": "M12 5l6 3.5v7L12 19l-6-3.5v-7ZM6 8.5l6 3.5 6-3.5M12 12v7",
+}
+
+BADGE_COLORS = {
+    "yoru-modified": ("#694321", "#ffcf94"),
+    "yoru-staged": ("#22584e", "#a6ecce"),
+    "yoru-untracked": ("#345374", "#a9daff"),
+    "yoru-conflict": ("#842e54", "#ffbed4"),
 }
 
 # Each path uses a 24-unit canvas, also used for small Places icons.
@@ -478,8 +493,9 @@ def generate(output):
     add("index.theme", INDEX)
     add("64x64/status/dialog-information.svg", INFORMATION)
     for name, path in BADGES.items():
+        fill, border = BADGE_COLORS.get(name, ("#514576", "#ad9cdb"))
         badge = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="-2 -2 28 28" width="28" height="28">'
-                 '<rect x=".5" y=".5" width="23" height="23" rx="8" fill="#514576" stroke="#ad9cdb"/>'
+                 f'<rect x=".5" y=".5" width="23" height="23" rx="8" fill="{fill}" stroke="{border}"/>'
                  f'<path d="{path}" fill="none" stroke="#f1eaff" stroke-width="1.7" '
                  'stroke-linecap="round" stroke-linejoin="round"/></svg>')
         add(f"64x64/status/{name}.svg", badge)

@@ -19,6 +19,10 @@
 #include <QTimer>
 #include <QToolBar>
 
+#ifdef YORU_PREVIEW
+void installYoruPreview(QAbstractScrollArea* container);
+#endif
+
 static constexpr QColor panelBackground(0x16, 0x15, 0x23);
 
 // KFilePlacesView needs its private delegate for device actions and selection.
@@ -358,6 +362,9 @@ public:
             w->setPalette(palette);
         }
         if (auto view = qobject_cast<QAbstractScrollArea*>(w); view && view->inherits("KItemListContainer")) {
+#ifdef YORU_PREVIEW
+            installYoruPreview(view);
+#endif
             QTimer::singleShot(0, view, [view] {
                 // Match the viewport's reserved width and keep the full drag target.
                 const int extent = view->style()->pixelMetric(PM_ScrollBarExtent, nullptr, view);

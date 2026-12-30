@@ -1,0 +1,8 @@
+{
+  "KPlugin": {
+    "Name": "Yoru Tools",
+    "Description": "Local file actions and folder size charts in Dolphin",
+    "Icon": "org.kde.dolphin",
+    "MimeTypes": ["application/octet-stream", "inode/directory"]
+  }
+}

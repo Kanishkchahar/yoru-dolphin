@@ -20,6 +20,21 @@ PLUGIN = HOME / ".local/lib/qt6/plugins"
 RC = CONFIG / "dolphinrc"
 RECORD = STATE / "installed.json"
 ENV_FILE = CONFIG / "environment.d/90-yoru-dolphin.conf"
+ACTION_PLUGIN = PLUGIN / "kf6/kfileitemaction/YoruActions.so"
+FEATURES = ("menu", "preview", "git", "projects", "sizes")
+
+
+def features(value):
+    if value == "all":
+        return list(FEATURES)
+    if value == "none":
+        return []
+    requested = value.split(",")
+    if not set(requested).issubset(FEATURES):
+        raise argparse.ArgumentTypeError("Choose all, none or a comma-separated subset of " + ", ".join(FEATURES))
+    return [feature for feature in FEATURES if feature in requested]
+
+
 SETTINGS = [
     ("UiSettings", "ColorScheme", "YoruDolphin"),
     ("KDE", "widgetStyle", "YoruPlaces"),
@@ -34,10 +49,12 @@ LAYOUT = [
 FILES = {
     PLUGIN / "styles/YoruPlaces.so": "styles/YoruPlaces.so",
     PLUGIN / "kf6/overlayicon/YoruOverlays.so": "kf6/overlayicon/YoruOverlays.so",
+    ACTION_PLUGIN: "kf6/kfileitemaction/YoruActions.so",
     DATA / "color-schemes/YoruDolphin.colors": "YoruDolphin.colors",
     DATA / "kxmlgui5/dolphin/dolphinui.rc": "dolphinui.rc",
     **{DATA / "yoru-dolphin" / name: name for name in
-       ("build.sh", "icons.py", "places.cpp", "overlays.cpp", "yoru.json", "README.md")},
+       ("build.sh", "icons.py", "places.cpp", "overlays.cpp", "overlays.json", "yoru.json", "README.md",
+        "actions.cpp", "actions.json", "preview.cpp", "badges.h")},
 }
 
 
@@ -99,8 +116,7 @@ def configure(work, original, record, remove, layout):
     return result
 
 
-def apply(work, remove, layout):
-    record = json.loads(RECORD.read_text()) if RECORD.exists() else {"files": {}, "keys": [], "had_rc": RC.exists()}
+def apply(work, remove, layout, record):
     destinations = FILES.copy()
     if str(ENV_FILE) in record["files"] or (not remove and
             str(PLUGIN) not in os.environ.get("QT_PLUGIN_PATH", "").split(os.pathsep)):
@@ -111,19 +127,21 @@ def apply(work, remove, layout):
         raise SystemExit("XDG paths changed. Run again with the original home and XDG paths.")
     changes = {}
     for path, name in destinations.items():
+        disabled = path == ACTION_PLUGIN and not {"menu", "sizes"}.intersection(record.get("features", []))
+        entry = record["files"].get(str(path))
+        if (remove or disabled) and not entry:
+            continue
         before = read(path)
         mode = path.stat().st_mode & 0o777 if before is not None else 0o644
-        entry = record["files"].get(str(path))
         if entry and digest(before) != entry["installed"]:
             if remove:
                 print(f"Keeping modified file {path}")
                 continue
             raise SystemExit(f"Local edits found in {path}. Back up or merge them before reinstalling.")
-        if remove:
-            if not entry:
-                continue
+        if remove or disabled:
             after = (STATE / entry["backup"]).read_bytes() if entry["backup"] else None
             new_mode = entry["mode"]
+            del record["files"][str(path)]
         else:
             after = (work / name if (work / name).exists() else SOURCE / name).read_bytes()
             new_mode = 0o755 if name.endswith((".so", ".sh")) else 0o644
@@ -166,13 +184,18 @@ def main():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--remove", action="store_true", help="restore the previous Dolphin settings")
     mode.add_argument("--layout", action="store_true", help="use 128px icons and previews and a full-width status bar")
+    parser.add_argument("--features", type=features, help="all, none or a comma-separated list of " + ", ".join(FEATURES))
     parser.add_argument("--dry-run", action="store_true", help="preview without building or writing")
     args = parser.parse_args()
+    if args.remove and args.features is not None:
+        parser.error("--features cannot be used with --remove")
     if args.dry_run:
         print("Would restore Yoru Dolphin backups." if args.remove else
               "Would build YoruPlaces and install the Dolphin palette, toolbar and panel settings.")
         if args.layout:
             print("Would also set 128px Icons view sizes and show the full-width status bar.")
+        if args.features is not None:
+            print("Optional features:", ", ".join(args.features) or "none")
         print(f"Backup directory: {STATE}")
         return
     if os.geteuid() == 0:
@@ -186,11 +209,17 @@ def main():
     STATE.mkdir(mode=0o700, parents=True, exist_ok=True)
     with (STATE / "lock").open("a") as lock, tempfile.TemporaryDirectory() as temp:
         fcntl.flock(lock, fcntl.LOCK_EX)
-        if not args.remove:
-            subprocess.run([SOURCE / "build.sh", temp], check=True)
-        elif not RECORD.exists():
+        if args.remove and not RECORD.exists():
             return
-        apply(Path(temp), args.remove, args.layout)
+        record = json.loads(RECORD.read_text()) if RECORD.exists() else {"files": {}, "keys": [], "had_rc": RC.exists()}
+        if not args.remove:
+            selected = args.features if args.features is not None else record.get("features", [])
+            record["features"] = selected
+            if "sizes" in selected and not shutil.which("filelight"):
+                raise SystemExit("Install Filelight to enable folder size charts.")
+            print("Optional features:", ", ".join(selected) or "none")
+            subprocess.run([SOURCE / "build.sh", temp, ",".join(selected)], check=True)
+        apply(Path(temp), args.remove, args.layout, record)
 
 
 if __name__ == "__main__":

@@ -4,6 +4,7 @@ import configparser
 import json
 import os
 from pathlib import Path
+import shlex
 import shutil
 import subprocess
 import sys
@@ -15,6 +16,45 @@ ROOT = Path(__file__).resolve().parents[1] / "dolphin"
 
 
 class DolphinTheme(unittest.TestCase):
+    @unittest.skipUnless(all(shutil.which(tool) for tool in ("c++", "pkg-config", "git")),
+                         "needs a compiler, pkg-config and Git")
+    def test_project_and_git_badges(self):
+        flags = subprocess.run(["pkg-config", "--cflags", "--libs", "Qt6Core", "libgit2"],
+                               capture_output=True, text=True)
+        if flags.returncode:
+            self.skipTest("needs Qt6Core and libgit2 development packages")
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp)
+            binary = base / "badges"
+            subprocess.run(["c++", "-std=c++20", "-fPIC", "-DYORU_PROJECTS", "-DYORU_GIT",
+                            "-I", ROOT, Path(__file__).with_name("dolphin_badges.cpp"),
+                            "-o", binary, *shlex.split(flags.stdout)], check=True)
+            work = base / "repo" / "nested directory"
+            work.mkdir(parents=True)
+            env = dict(HOME=temp, PATH=os.environ["PATH"], GIT_CONFIG_NOSYSTEM="1")
+
+            def git(*args):
+                subprocess.run(["git", "-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+                                *args], cwd=work.parent, env=env, check=True)
+
+            git("init", "-q")
+            (work / ".gitignore").write_text("ignored\n")
+            for name in ("clean", "changed[1]", "staged"):
+                (work / name).write_text("original")
+            git("add", ".")
+            git("commit", "-qm", "Baseline")
+            for name in ("changed[1]", "staged", "new file", "ignored", "not requested"):
+                (work / name).write_text("edited")
+            git("add", "nested directory/staged")
+            (work / "plain").mkdir()
+            for marker in ("web/package.json", "scripts/pyproject.toml", "infra/main.tf", "containers/Dockerfile"):
+                (work / marker).parent.mkdir()
+                (work / marker).touch()
+            index = work.parent / ".git/index"
+            before = index.read_bytes()
+            subprocess.run([binary], cwd=work, env=env, check=True)
+            self.assertEqual(index.read_bytes(), before)
+
     def test_theme(self):
         colors = configparser.ConfigParser()
         colors.read(ROOT / "YoruDolphin.colors")
@@ -48,7 +88,8 @@ class DolphinTheme(unittest.TestCase):
             self.assertIn("Yoru-Line", theme["Icon Theme"]["Inherits"].split(","))
             self.assertIn("64x64/status", theme["Icon Theme"]["Directories"].split(","))
             self.assertIn("Yoru-Dolphin/64x64/status/dialog-information.svg", files)
-            for badge in ("source", "branch", "build", "modules"):
+            for badge in ("source", "branch", "build", "modules", "node", "python", "terraform",
+                          "docker", "modified", "untracked", "staged", "conflict"):
                 self.assertIn(f"Yoru-Dolphin/64x64/status/yoru-{badge}.svg", files)
             self.assertIn("64x64/mimetypes", theme["Icon Theme"]["Directories"].split(","))
             for video in ("video-mp4", "video-matroska", "video-x-matroska", "video-x-generic"):
@@ -106,10 +147,13 @@ class DolphinInstall(unittest.TestCase):
         shutil.copytree(ROOT, self.source)
         # Exercise real KDE preference reads/writes even on hosts without Qt headers.
         (self.source / "build.sh").write_text(
-            '#!/bin/sh\nmkdir -p "$1/styles" "$1/kf6/overlayicon"\n'
+            '#!/bin/sh\nmkdir -p "$1/styles" "$1/kf6/overlayicon" "$1/kf6/kfileitemaction"\n'
+            'echo "$2" > "$1/kf6/kfileitemaction/YoruActions.so"\n'
             'echo test > "$1/styles/YoruPlaces.so"\necho overlay > "$1/kf6/overlayicon/YoruOverlays.so"\n')
         (self.source / "dolphin").write_text("#!/bin/sh\nexit 0\n")
         (self.source / "dolphin").chmod(0o755)
+        shutil.copy(self.source / "dolphin", self.source / "filelight")
+        self.actions = self.home / ".local/lib/qt6/plugins/kf6/kfileitemaction/YoruActions.so"
         self.rc = self.home / ".config/dolphinrc"
         self.plugin = self.home / ".local/lib/qt6/plugins/styles/YoruPlaces.so"
         self.overlay = self.home / ".local/lib/qt6/plugins/kf6/overlayicon/YoruOverlays.so"
@@ -128,6 +172,7 @@ class DolphinInstall(unittest.TestCase):
         self.invoke()
         self.assertTrue(self.plugin.is_file())
         self.assertTrue(self.overlay.is_file())
+        self.assertFalse(self.actions.exists())
         icons = self.home / ".local/share/yoru-dolphin/icons.py"
         self.assertEqual(icons.read_bytes(), (ROOT / "icons.py").read_bytes())
         self.assertFalse((self.home / ".local/share/icons").exists())
@@ -138,6 +183,27 @@ class DolphinInstall(unittest.TestCase):
         self.assertFalse(self.overlay.exists())
         self.assertFalse(icons.exists())
         self.assertFalse(self.rc.exists())
+
+    def test_features(self):
+        self.rc.parent.mkdir()
+        self.rc.write_text("[PreviewSettings]\nPlugins=imagethumbnail,ffmpegthumbs\n")
+        self.invoke("--features", "all")
+        self.assertEqual(self.actions.read_text().strip(), "menu,preview,git,projects,sizes")
+        self.invoke("--features", "projects,menu")
+        self.invoke()
+        self.assertEqual(self.actions.read_text().strip(), "menu,projects")
+        self.invoke("--features", "none")
+        self.assertFalse(self.actions.exists())
+        self.assertIn("Plugins=imagethumbnail,ffmpegthumbs", self.rc.read_text())
+        self.invoke("--features", "sizes")
+        self.assertTrue(self.actions.exists())
+        self.invoke("--remove")
+        self.assertFalse(self.actions.exists())
+
+    def test_invalid_features(self):
+        self.invoke("--features", "menu,typo", success=False)
+        self.invoke("--remove", "--features", "none", success=False)
+        self.assertEqual(list(self.home.iterdir()), [])
 
     def test_upgrade_and_restore(self):
         self.rc.parent.mkdir()

@@ -41,12 +41,31 @@ To use the layout pictured above, run `./dolphin/install.py --layout`. This sets
 
 Reopen Dolphin after installation. If the installer added a Qt plugin search path, sign out and back in first. Press **F9** to show Places and **F11** to show Information. Drag either separator to resize a panel. The theme keeps existing bookmarks, open tabs, hidden-file preferences, window geometry and desktop effects.
 
+## Optional tools
+
+![Dolphin displaying Docker, Terraform, Python and Node.js folders and Git file badges](../docs/images/yoru-tools.png)
+
+Fresh installs leave these tools off. To enable all five, install Filelight and the libgit2 development files (`libgit2` on Arch or `libgit2-devel` on Fedora), then run `./dolphin/install.py --features all`. Reopen Dolphin after each change.
+
+| Feature | How to use it |
+| --- | --- |
+| `preview` | Select one local file and press **Space**. Press **Space** again or **Esc** to close. Text previews show up to 64 KiB. Other formats use KDE thumbnailers. Qt 6 Multimedia Widgets at build time adds a Play button for audio and video. |
+| `menu` | Right-click local items and choose **Yoru Tools** to copy full paths. For one item you can also open the Git root, Kitty, VS Code or Neovim in Kitty. Launchers appear when installed. Regular files offer SHA-256, and images can be saved as new PNG, JPG or WebP files when Qt supports the format. Existing files stay intact. Ark supplies Dolphin’s usual Compress and Extract actions. |
+| `sizes` | Right-click a local folder and choose **Yoru Tools → Explore Folder Sizes** to open its interactive chart in Filelight. |
+| `projects` | With Yoru Line, local folders get a badge for the first detected project type. Detection checks Node.js (`package.json`), Python (`pyproject.toml`, `requirements.txt`, `setup.py`), Docker (Dockerfile or Compose files), then Terraform (`*.tf` or `*.tf.json`). |
+| `git` | With Yoru Line, an amber pencil marks modified files, a green check marks staged files, a blue question mark indicates untracked files and a rose exclamation mark flags conflicts. Unstaged edits take priority over staged edits. Clean files stay unmarked. |
+
+The badges update in the background. File watches are limited in large directories. The plugins skip symbolic links when checking badges and never write project metadata or stage changes.
+
+To choose a subset, run `./dolphin/install.py --features preview,menu`. The list replaces the previous selection. Rebuilds without that flag keep the selection. Run `./dolphin/install.py --features none` to disable all five while keeping the theme. Thumbnail preferences and folder zoom stay unchanged.
+
 ## What gets installed
 
 | File | Purpose |
 | --- | --- |
 | `~/.local/lib/qt6/plugins/styles/YoruPlaces.so` | Native Qt style compiled from [places.cpp](places.cpp), [yoru.json](yoru.json) and [icons.py](icons.py) |
-| `~/.local/lib/qt6/plugins/kf6/overlayicon/YoruOverlays.so` | Project folder badges from [overlays.cpp](overlays.cpp) |
+| `~/.local/lib/qt6/plugins/kf6/overlayicon/YoruOverlays.so` | Project and Git badges from [overlays.cpp](overlays.cpp) and [badges.h](badges.h) |
+| `~/.local/lib/qt6/plugins/kf6/kfileitemaction/YoruActions.so` | [Yoru Tools](actions.cpp) when `menu` or `sizes` is enabled |
 | `~/.local/share/color-schemes/YoruDolphin.colors` | Dolphin color scheme |
 | `~/.local/share/kxmlgui5/dolphin/dolphinui.rc` | Main toolbar and menu icon choices |
 | `~/.local/share/yoru-dolphin/` | Source, rebuild script and notes |
