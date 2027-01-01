@@ -8,10 +8,12 @@ Midnight Lavender for KDE Dolphin on Plasma 6. Rounded panes, a quieter sidebar 
 
 ## Install
 
+[Download v1.0.0](https://github.com/Kanishkchahar/yoru-dolphin/releases/tag/v1.0.0) or clone the stable tag below. For the release archive, download the matching `.sha256` file and run `sha256sum -c yoru-dolphin-1.0.0.tar.gz.sha256` before extracting.
+
 Use a regular desktop account with Dolphin, Breeze, Python 3, a C++20 compiler and the Qt 6 and KDE Frameworks 6 development packages. Check the [Arch and Fedora dependencies](dolphin/README.md#install) first.
 
 ```sh
-git clone https://github.com/Kanishkchahar/yoru-dolphin.git
+git clone --branch v1.0.0 https://github.com/Kanishkchahar/yoru-dolphin.git
 cd yoru-dolphin
 ./install.sh --dry-run
 ./install.sh
@@ -31,13 +33,13 @@ With PySide6 installed, run `./settings.sh`. Choose an accent and a dark backgro
 
 ### Optional tools
 
-Run `./install.sh --features preview,menu` for Spacebar previews and the Yoru Tools context menu. Use the arrow keys to browse adjacent files. With Qt Multimedia Widgets, you can play audio and video in the preview.
+Run `./install.sh --features preview,menu` for Spacebar previews and the Yoru Tools context menu. Use the arrow keys to browse adjacent files. Select two local files to use **Yoru Tools → Compare in VS Code** when the `code` command is available. With Qt Multimedia Widgets, you can play audio and video in the preview.
 
 Add project and Git badges and folder size charts with `./install.sh --features all` after installing the [extra dependencies](dolphin/README.md#optional-tools). Each explicit feature list replaces the previous one. Use `--features none` to turn them all off.
 
 ## Update or remove
 
-Run `git pull --ff-only` and `./install.sh` to update. Rebuild after Qt or KDE upgrades. If you installed Yoru Dolphin through [yoru-dotfiles](https://github.com/Kanishkchahar/yoru-dotfiles), the standalone installer reuses the same backup record. You can switch without uninstalling.
+To update a tagged checkout, run `git fetch --tags`, switch to the desired release with `git switch --detach <tag>` and run `./install.sh`. For a checkout on `main`, use `git pull --ff-only` and `./install.sh`. Rebuild after Qt or KDE upgrades. If you installed Yoru Dolphin through [yoru-dotfiles](https://github.com/Kanishkchahar/yoru-dotfiles), the standalone installer reuses the same backup record. You can switch without uninstalling.
 
 Run `./uninstall.sh --dry-run` to preview removal and `./uninstall.sh` to restore the original settings. Later edits are preserved. [See all managed files](dolphin/README.md#what-gets-installed).
 

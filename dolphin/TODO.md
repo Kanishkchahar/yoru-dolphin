@@ -8,7 +8,7 @@
 
 ## Release
 
-- [ ] Review readiness for **Yoru Dolphin v1.0** after the three features above. Check fresh installs, upgrades and removal, then update screenshots and release notes.
+- [x] Verify fresh installation, upgrade and removal for v1.0.0. Review the Dolphin and Yoru Settings screenshots and publish the release notes.
 
 ## Ideas for later
 
