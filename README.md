@@ -8,12 +8,12 @@ Midnight Lavender for KDE Dolphin on Plasma 6. Rounded panes, a quieter sidebar 
 
 ## Install
 
-[Download v1.0.0](https://github.com/Kanishkchahar/yoru-dolphin/releases/tag/v1.0.0) or clone the stable tag below. For the release archive, download the matching `.sha256` file and run `sha256sum -c yoru-dolphin-1.0.0.tar.gz.sha256` before extracting.
+[Download v1.1.0](https://github.com/Kanishkchahar/yoru-dolphin/releases/tag/v1.1.0) or clone the stable tag below. For the release archive, download the matching `.sha256` file and run `sha256sum -c yoru-dolphin-1.1.0.tar.gz.sha256` before extracting.
 
 Use a regular desktop account with Dolphin, Breeze, Python 3, a C++20 compiler and the Qt 6 and KDE Frameworks 6 development packages. Check the [Arch and Fedora dependencies](dolphin/README.md#install) first.
 
 ```sh
-git clone --branch v1.0.0 https://github.com/Kanishkchahar/yoru-dolphin.git
+git clone --branch v1.1.0 https://github.com/Kanishkchahar/yoru-dolphin.git
 cd yoru-dolphin
 ./install.sh --dry-run
 ./install.sh
@@ -29,13 +29,19 @@ The installer keeps your bookmarks, zoom, thumbnail choices and desktop layout. 
 
 With PySide6 installed, run `./settings.sh`. Choose an accent and a dark background, adjust panel corners and gaps, and preview the layout before applying. The **Optional tools** tab controls all five extras.
 
-**Apply changes** builds the theme for your account. Reopen Dolphin to see the result. **Restore defaults** previews Midnight Lavender, 128px icons and thumbnails, and all extras off. Nothing is written until you apply.
+**Apply changes** builds the theme for your account. Reopen Dolphin to see the result. **Restore defaults** previews Midnight Lavender, 128px icons and thumbnails, and all extras off. Theme changes wait until you apply them.
+
+In **Profiles & updates**, preview Midnight Lavender, Sea Glass, Rosewood or Slate. Export the current settings to JSON or import a profile for review. GitHub release checks are optional and never install an update.
 
 ### Optional tools
 
 Run `./install.sh --features preview,menu` for Spacebar previews and the Yoru Tools context menu. Use the arrow keys to browse adjacent files. Select two local files to use **Yoru Tools → Compare in VS Code** when the `code` command is available. With Qt Multimedia Widgets, you can play audio and video in the preview.
 
-Add project and Git badges and folder size charts with `./install.sh --features all` after installing the [extra dependencies](dolphin/README.md#optional-tools). Each explicit feature list replaces the previous one. Use `--features none` to turn them all off.
+Add project bookmarks, Git status, badges and folder size charts with `./install.sh --features all` after installing the [extra dependencies](dolphin/README.md#optional-tools). Each explicit feature list replaces the previous one. Use `--features none` to turn them all off.
+
+![Dolphin with a project star in the toolbar and Git status in the bottom bar](docs/images/yoru-projects.png)
+
+Click the toolbar star to pin a folder. Click the branch in the full-width status bar to open the repository or a developer tool. With PySide6 installed, right-click a folder to review duplicates or pick a color in **Yoru Tools**. Right-click an image to crop and rotate a clean copy, or a video to convert it with FFmpeg.
 
 ## Update or remove
 

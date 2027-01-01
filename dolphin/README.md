@@ -53,11 +53,19 @@ Install PySide6 for your system Python, then run `python3 dolphin/settings.py` f
 
 **Apply changes** uses the same installer and backups as the terminal commands. Reopen Dolphin after applying. **Restore defaults** selects Midnight Lavender, 128px icons and previews, and turns all five optional tools off. You can close the panel without applying to discard your edits.
 
+### Profiles and updates
+
+![Settings showing the preset menu, import and export controls and optional update checks](../docs/images/yoru-profiles.png)
+
+Select **Preview preset** for Midnight Lavender, Sea Glass, Rosewood or Slate. Presets change appearance alone. **Export settings** saves your current preview, icon and thumbnail sizes and optional tools in a JSON file. **Import settings** previews those values before applying. Files are limited to 16 KiB. Bookmarks, machine paths and update preferences stay local.
+
+**Check for updates** queries the latest stable release on GitHub. Daily checks are off by default. Enabling them saves that preference immediately and checks on opening Settings at most once per day. Follow the release link to update manually. There is no background service.
+
 ## Optional tools
 
 ![Dolphin displaying Docker, Terraform, Python and Node.js folders and Git file badges](../docs/images/yoru-tools.png)
 
-Fresh installs leave these tools off. To enable all five, install Filelight and the libgit2 development files (`libgit2` on Arch or `libgit2-devel` on Fedora), then run `./dolphin/install.py --features all`. Reopen Dolphin after each change.
+Fresh installs leave these tools off. To enable all five, install Filelight and the libgit2 development files (`libgit2` on Arch or `libgit2-devel` on Fedora), then run `./dolphin/install.py --features all`. Install PySide6 for the new file dialogs and FFmpeg for video conversion. Reopen Dolphin after each change.
 
 | Feature | How to use it |
 | --- | --- |
@@ -67,7 +75,22 @@ Fresh installs leave these tools off. To enable all five, install Filelight and 
 | `projects` | With Yoru Line, local folders get a badge for the first detected project type. Detection checks Node.js (`package.json`), Python (`pyproject.toml`, `requirements.txt`, `setup.py`), Docker (Dockerfile or Compose files), then Terraform (`*.tf` or `*.tf.json`). |
 | `git` | With Yoru Line, an amber pencil marks modified files, a green check marks staged files, a blue question mark indicates untracked files and a rose exclamation mark flags conflicts. Unstaged edits take priority over staged edits. Clean files stay unmarked. |
 
+### Project bookmarks and Git status
+
+With **projects** enabled, click the toolbar star. Pin or unpin the current folder, or choose **Discover projects here** to add its immediate subfolders to the search. The default roots are `~/Setup` and `~/Projects`. Discovery checks up to 500 visible folders per root and shows up to 40 results. It recognizes the badge markers above plus Git, Go, Rust and CMake projects.
+
+With **git** enabled, use Dolphin’s full-width status bar in a local working tree. The branch button shows modified, staged, untracked and conflicting entries. An untracked directory counts as one entry. The arrows compare against the locally known upstream without fetching. Hover for the full summary in smaller panes. The button hides in very narrow panes. Click it to refresh, go to the repository root or open VS Code, Kitty or GitHub when available.
+
 ### Yoru Tools shortcuts
+
+The following actions use PySide6 and a single local selection. The media tools save new `-export` copies beside the source, adding a number when needed. They require a writable filesystem with hard link support.
+
+- **Find Duplicate Files…** scans the selected folder recursively. It groups nonempty files by size and SHA-256, skipping symlinks, repeated hard links and Git metadata. Double-click a match to reveal it. The scanner never removes files.
+- **Folder Color…** changes the KDE icon in the selected folder’s `.directory` file. Choose Lavender, Mint, Sky, Rose, Peach or Gold. **Restore** returns to the previous icon if the Yoru color is still active. The exact colors depend on your icon theme.
+- **Crop, Rotate or Remove Metadata…** previews the first frame. Enter pixel margins and a rotation. **Save clean copy** exports a PNG without source text, EXIF or color profiles.
+- **Convert Video…** uses FFmpeg to export the first video stream and optional first audio stream. MP4 and MKV use H.264 and AAC. WebM uses VP9 and Opus. The corresponding encoders must be available. Cancel discards the unfinished copy.
+
+### Other shortcuts
 
 - **Compare in VS Code** opens two files side by side. Select exactly two readable local files and right-click to find it in **Yoru Tools**. Requires the `code` command. Folders and symbolic links are excluded.
 - **Copy as Markdown Link** copies a local file or folder link for Obsidian. With multiple items the clipboard gets one link per line. The links use absolute file URLs on this computer.
@@ -87,9 +110,11 @@ To choose a subset, run `./dolphin/install.py --features preview,menu`. The list
 | `~/.local/lib/qt6/plugins/kf6/kfileitemaction/YoruActions.so` | [Yoru Tools](actions.cpp) when `menu` or `sizes` is enabled |
 | `~/.local/share/color-schemes/YoruDolphin.colors` | Dolphin color scheme |
 | `~/.local/share/kxmlgui5/dolphin/dolphinui.rc` | Main toolbar and menu icon choices |
-| `~/.local/share/yoru-dolphin/` | Source, rebuild script and notes |
+| `~/.local/share/yoru-dolphin/` | Source, rebuild script, file dialogs and notes |
 | `~/.config/dolphinrc` | Widget style, color scheme, two Places icon settings and optional Icons view sizes and status bar mode |
 | `~/.config/environment.d/90-yoru-dolphin.conf` | User Qt plugin search path if missing |
+
+Project bookmarks and search roots are saved in `~/.config/yoru-dolphin-projects.ini`. Update preferences and the last release check are saved in `~/.config/yoru-dolphin-settings.ini`. These user preferences, exported copies and per-folder colors remain after uninstalling. Restore custom folder colors before removal if desired.
 
 The data, configuration and state locations respect XDG directories. The plugin directory stays under the home folder. Run `./dolphin/install.py` again after a Qt or KDE upgrade. A rebuild replaces the plugin atomically. The installer stops if it finds local edits to previously installed theme files.
 
