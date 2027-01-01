@@ -4,7 +4,7 @@ Midnight Lavender for KDE Dolphin on Plasma 6. Rounded panes, a quieter sidebar 
 
 ![Dolphin showing the Midnight Lavender theme with Places and Information](docs/images/yoru-dolphin.png)
 
-[Install](#install) · [Optional tools](dolphin/README.md#optional-tools) · [Gallery and guide](dolphin/README.md) · [Roadmap](dolphin/TODO.md) · [Changes](CHANGELOG.md)
+[Install](#install) · [Yoru Settings](#yoru-settings) · [Optional tools](dolphin/README.md#optional-tools) · [Gallery and guide](dolphin/README.md) · [Roadmap](dolphin/TODO.md) · [Changes](CHANGELOG.md)
 
 ## Install
 
@@ -20,6 +20,14 @@ cd yoru-dolphin
 Reopen Dolphin. If the installer adds a Qt plugin path, sign out and back in. **F9** shows Places, **F11** shows Information and **F3** toggles split view.
 
 The installer keeps your bookmarks, zoom, thumbnail choices and desktop layout. For the pastel icons in the screenshot, select [Yoru Line](https://github.com/Kanishkchahar/yoru-dotfiles#yoru-line). The theme also works with your existing icons.
+
+## Yoru Settings
+
+![Yoru Settings showing the live layout preview, color controls and spacing sliders](docs/images/yoru-settings.png)
+
+With PySide6 installed, run `./settings.sh`. Choose an accent and a dark background, adjust panel corners and gaps, and preview the layout before applying. The **Optional tools** tab controls all five extras.
+
+**Apply changes** builds the theme for your account. Reopen Dolphin to see the result. **Restore defaults** previews Midnight Lavender, 128px icons and thumbnails, and all extras off. Nothing is written until you apply.
 
 ### Optional tools
 

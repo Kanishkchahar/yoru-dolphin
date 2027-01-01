@@ -47,6 +47,12 @@ To use the layout pictured above, run `./dolphin/install.py --layout`. This sets
 
 Reopen Dolphin after installation. If the installer added a Qt plugin search path, sign out and back in first. Press **F9** to show Places and **F11** to show Information. Drag either separator to resize a panel. The theme keeps existing bookmarks, open tabs, hidden-file preferences, window geometry and desktop effects.
 
+## Yoru Settings
+
+Install PySide6 for your system Python, then run `python3 dolphin/settings.py` from the checkout. The panel previews the colors, corner radius and panel spacing. Choose a light accent and dark file area for readable labels. Set the transition to 0 ms to turn off the sidebar animation. You can also change icon and thumbnail sizes independently and switch features on the **Optional tools** tab.
+
+**Apply changes** uses the same installer and backups as the terminal commands. Reopen Dolphin after applying. **Restore defaults** selects Midnight Lavender, 128px icons and previews, and turns all five optional tools off. You can close the panel without applying to discard your edits.
+
 ## Optional tools
 
 ![Dolphin displaying Docker, Terraform, Python and Node.js folders and Git file badges](../docs/images/yoru-tools.png)

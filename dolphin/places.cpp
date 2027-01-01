@@ -18,6 +18,8 @@
 #include <QProxyStyle>
 #include <QScrollBar>
 #include <QSplitter>
+#include <QSettings>
+#include <QStandardPaths>
 #include <QStyleFactory>
 #include <QStyleOption>
 #include <QStylePlugin>
@@ -29,32 +31,73 @@
 void installYoruPreview(QAbstractScrollArea* container);
 #endif
 
-static constexpr QColor windowBackground(0x10, 0x0f, 0x19);
-static constexpr QColor panelBackground(0x19, 0x18, 0x28);
-static constexpr int paneGap = 9;
-static constexpr int paneRadius = 18;
+// The installer writes these settings to Dolphin's private KDE color scheme.
+// Read once per process, including when a Dolphin window opens a second tab.
+struct Appearance {
+    QColor windowBackground{"#100f19"};
+    QColor panelBackground{"#191828"};
+    QColor accent{"#b49beb"};
+    int gap = 9;
+    int radius = 18;
+    int duration = 140;
+
+    Appearance()
+    {
+        const auto path = QStandardPaths::locate(QStandardPaths::GenericDataLocation,
+                                                "color-schemes/YoruDolphin.colors");
+        if (path.isEmpty())
+            return;
+        QSettings settings(path, QSettings::IniFormat);
+        settings.beginGroup("Yoru");
+        auto color = [&](const char* name, QColor fallback) {
+            QColor result(settings.value(name).toString());
+            return result.isValid() ? result : fallback;
+        };
+        windowBackground = color("Window", windowBackground);
+        panelBackground = color("Panel", panelBackground);
+        accent = color("Accent", accent);
+        gap = qBound(7, settings.value("Gap", gap).toInt(), 20);
+        radius = qBound(0, settings.value("Radius", radius).toInt(), 24);
+        duration = qBound(0, settings.value("Duration", duration).toInt(), 400);
+    }
+
+    QColor highlight(QColor original, qreal strength = 1) const
+    {
+        if (accent == QColor(0xb4, 0x9b, 0xeb))
+            return original;
+        auto mix = [strength](int a, int b) { return qRound(a + (b - a) * strength); };
+        return QColor(mix(panelBackground.red(), accent.red()), mix(panelBackground.green(), accent.green()),
+                      mix(panelBackground.blue(), accent.blue()));
+    }
+};
+
+static const Appearance& theme()
+{
+    static const Appearance instance;
+    return instance;
+}
 
 static void paintPane(QWidget* pane, QColor fill, QColor edge)
 {
     QPainter p(pane);
     p.setRenderHint(QPainter::Antialiasing);
-    p.fillRect(pane->rect(), windowBackground);
+    p.fillRect(pane->rect(), theme().windowBackground);
     p.setBrush(fill);
     p.setPen(edge);
-    p.drawRoundedRect(QRectF(pane->rect()).adjusted(.5, .5, -.5, -.5), paneRadius, paneRadius);
+    p.drawRoundedRect(QRectF(pane->rect()).adjusted(.5, .5, -.5, -.5), theme().radius, theme().radius);
 }
 
 static void paintDivider(QPainter& p, QRect area, bool hovered)
 {
-    p.fillRect(area, windowBackground);
+    p.fillRect(area, theme().windowBackground);
     if (!hovered)
         return;
     if (area.width() < area.height())
-        area.adjust(3, paneRadius, -3, -paneRadius);
+        area.adjust(3, theme().radius, -3, -theme().radius);
     else
-        area.adjust(paneRadius, 3, -paneRadius, -3);
+        area.adjust(theme().radius, 3, -theme().radius, -3);
     if (!area.isEmpty())
-        p.fillRect(area, QColor("#9983ca"));
+        p.fillRect(area, theme().highlight(QColor("#9983ca"), 1));
 }
 
 // The native navigator lays out the visible path in reading order. Let KDE
@@ -72,7 +115,7 @@ static void paintLocation(QWidget* button)
             QPainter p(button);
             p.setRenderHint(QPainter::Antialiasing);
             p.setPen(Qt::NoPen);
-            p.setBrush(nav->isActive() ? QColor("#362c50") : QColor("#211e31"));
+            p.setBrush(nav->isActive() ? theme().highlight(QColor("#362c50"), 0.21) : QColor("#211e31"));
             p.drawRoundedRect(button->rect().adjusted(0, 2, 0, -2), 9, 9);
         }
         break;
@@ -92,7 +135,7 @@ static void paintStorage(QWidget* bar)
         return;
     auto fill = track;
     fill.setWidth(qMax(1, qRound(track.width() * used / 100.0)));
-    p.setBrush(used >= 95 ? QColor("#f49aaa") : used >= 85 ? QColor("#f0c28f") : QColor("#b49beb"));
+    p.setBrush(used >= 95 ? QColor("#f49aaa") : used >= 85 ? QColor("#f0c28f") : theme().highlight(QColor("#b49beb"), 1));
     p.drawRoundedRect(QStyle::visualRect(bar->layoutDirection(), track, fill), 3, 3);
 }
 
@@ -162,7 +205,7 @@ class PlacesOverlay final : public QWidget {
         animation->setObjectName(name);
         animation->setStartValue(0.0);
         animation->setEndValue(1.0);
-        animation->setDuration(140);
+        animation->setDuration(theme().duration);
         animation->setEasingCurve(QEasingCurve::OutCubic);
         animation->setCurrentTime(animation->duration());
         connect(animation, &QVariantAnimation::valueChanged, viewport, [viewport] { viewport->update(); });
@@ -171,7 +214,7 @@ class PlacesOverlay final : public QWidget {
     void play(QVariantAnimation* animation)
     {
         animation->stop();
-        if (isVisible() && view->style()->styleHint(QStyle::SH_Widget_Animate, nullptr, view))
+        if (theme().duration && isVisible() && view->style()->styleHint(QStyle::SH_Widget_Animate, nullptr, view))
             animation->start();
         else
             animation->setCurrentTime(animation->duration());
@@ -211,7 +254,7 @@ class PlacesOverlay final : public QWidget {
                 const QRect mark(r.left() - 4, r.bottom() + 1 - (row + h) / 2, 3, h);
                 p.setRenderHint(QPainter::Antialiasing);
                 p.setPen(Qt::NoPen);
-                p.setBrush(QColor("#d2b9ff"));
+                p.setBrush(theme().highlight(QColor("#d2b9ff"), 1));
                 p.drawRoundedRect(QStyle::visualRect(direction, r, mark), 1.5, 1.5);
             }
             if (r.height() < row + 16)
@@ -220,7 +263,7 @@ class PlacesOverlay final : public QWidget {
             if (title.isEmpty())
                 continue;
             r.adjust(0, 0, 0, -row);
-            p.fillRect(r, panelBackground);
+            p.fillRect(r, theme().panelBackground);
             p.setPen(QColor("#baa9e2"));
             const auto bounds = r.adjusted(8, 0, -8, 0);
             const auto label = metrics.elidedText(title, Qt::ElideRight, bounds.width());
@@ -255,7 +298,7 @@ class Panel : public QObject {
     {
         if (obj != dock || ev->type() != QEvent::Paint || dock->isFloating())
             return false;
-        paintPane(dock, panelBackground, QColor("#2c293f"));
+        paintPane(dock, theme().panelBackground, QColor("#2c293f"));
         return true;
     }
 
@@ -337,7 +380,7 @@ class YoruStyle final : public QProxyStyle {
         if (focus && tile) {
             // Keep the focus mark clear of full-width captions.
             const qreal width = qMin(40.0, rect.width() / 4);
-            p.setBrush(QColor(selected ? "#e2d5ff" : "#c5a7ff"));
+            p.setBrush(theme().highlight(QColor(selected ? "#e2d5ff" : "#c5a7ff")));
             p.drawRoundedRect(QRectF(rect.center().x() - width / 2, rect.top(), width, 3), 1.5, 1.5);
             p.setBrush(selected ? QBrush(Qt::NoBrush) : QBrush(QColor(196, 167, 231, 14)));
         } else if (focus) {
@@ -345,8 +388,8 @@ class YoruStyle final : public QProxyStyle {
             p.setPen(selected ? QColor("#c6aff9") : QColor("#9381c3"));
         } else {
             if (selected)
-                p.setPen(hovered ? QColor("#b199e0") : QColor("#8e78bd"));
-            p.setBrush(selected ? (hovered ? QColor("#493d69") : QColor("#392f55")) : QColor("#302b46"));
+                p.setPen(hovered ? theme().highlight(QColor("#b199e0"), 1) : theme().highlight(QColor("#8e78bd"), 0.76));
+            p.setBrush(selected ? (hovered ? theme().highlight(QColor("#493d69"), 0.28) : theme().highlight(QColor("#392f55"), 0.19)) : QColor("#302b46"));
         }
         p.drawRoundedRect(rect, radius, radius);
         p.restore();
@@ -361,7 +404,7 @@ class YoruStyle final : public QProxyStyle {
             if (widget->inherits("DolphinViewContainer")) {
                 auto split = qobject_cast<QSplitter*>(widget->parentWidget());
                 const bool active = split && split->count() > 1 && widget->isAncestorOf(split->focusWidget());
-                paintPane(widget, widget->palette().base().color(), active ? QColor("#9982ca") : QColor("#38334e"));
+                paintPane(widget, widget->palette().base().color(), active ? theme().highlight(QColor("#9982ca"), 1) : QColor("#38334e"));
             } else if (widget->inherits("KDEPrivate::KUrlNavigatorButton")) {
                 paintLocation(widget);
             } else if (widget->inherits("Baloo::FileMetaDataWidget")) {
@@ -381,8 +424,8 @@ class YoruStyle final : public QProxyStyle {
             } else if (widget->inherits("DolphinMainWindow")) {
                 // Keep Breeze's full-width toolbar rule out of the side margins.
                 QPainter p(widget);
-                p.fillRect(0, 0, paneGap, widget->height(), windowBackground);
-                p.fillRect(widget->width() - paneGap, 0, paneGap, widget->height(), windowBackground);
+                p.fillRect(0, 0, theme().gap, widget->height(), theme().windowBackground);
+                p.fillRect(widget->width() - theme().gap, 0, theme().gap, widget->height(), theme().windowBackground);
             }
         }
         // Dolphin creates the preview lazily. Let it grow with the panel, leaving room for details.
@@ -437,7 +480,7 @@ public:
     {
         if (metric == PM_DockWidgetSeparatorExtent ||
             (metric == PM_SplitterWidth && w && w->inherits("DolphinTabPageSplitter")))
-            return paneGap;
+            return theme().gap;
         if ((metric == PM_MenuVMargin || metric == PM_MenuHMargin) && qobject_cast<const QMenu*>(w))
             return 6;
         return QProxyStyle::pixelMetric(metric, opt, w);
@@ -451,7 +494,7 @@ public:
                 p->save();
                 p->setRenderHint(QPainter::Antialiasing);
                 p->setPen(Qt::NoPen);
-                p->setBrush(selected ? QColor("#40355f") : QColor("#252239"));
+                p->setBrush(selected ? theme().highlight(QColor("#40355f"), 0.23) : QColor("#252239"));
                 p->drawRoundedRect(option->rect.adjusted(2, 0, -2, -4), 9, 9);
                 p->restore();
             }
@@ -463,7 +506,7 @@ public:
                 p->save();
                 p->setRenderHint(QPainter::Antialiasing);
                 p->setPen(Qt::NoPen);
-                p->setBrush(QColor("#40355f"));
+                p->setBrush(theme().highlight(QColor("#40355f"), 0.23));
                 p->drawRoundedRect(item->rect, 7, 7);
                 p->restore();
                 // Let Breeze handle the shortcut column, check marks and submenu arrows.
@@ -531,8 +574,8 @@ public:
                         p->setOpacity(p->opacity() * hover->currentValue().toReal());
                 }
                 QLinearGradient fill(area.topLeft(), area.topRight());
-                fill.setColorAt(0, selected ? QColor("#514271") : QColor("#302b46"));
-                fill.setColorAt(1, selected ? QColor("#392f56") : QColor("#252239"));
+                fill.setColorAt(0, selected ? theme().highlight(QColor("#514271"), 0.28) : QColor("#302b46"));
+                fill.setColorAt(1, selected ? theme().highlight(QColor("#392f56"), 0.19) : QColor("#252239"));
                 p->setBrush(fill);
                 p->drawRoundedRect(area, 9, 9);
                 p->restore();
@@ -550,7 +593,7 @@ public:
         // Qt runs the most recently installed filter first. Let Breeze paint the toolbar first.
         if (w->inherits("DolphinMainWindow")) {
             w->installEventFilter(this);
-            w->setContentsMargins(paneGap, 0, paneGap, paneGap);
+            w->setContentsMargins(theme().gap, 0, theme().gap, theme().gap);
         }
         QProxyStyle::polish(w);
         if (w->inherits("PixmapViewer") && w->parentWidget()
@@ -572,7 +615,8 @@ public:
         }
         if (w->inherits("DolphinViewContainer")) {
             // Inset the native, rectangular viewport so it clears the curved border.
-            w->setContentsMargins(8, 8, 8, 8);
+            const int pad = qMax(8, theme().radius / 3 + 1);
+            w->setContentsMargins(pad, pad, pad, pad);
             w->installEventFilter(this);
         }
         if (qobject_cast<QMenu*>(w) || w->inherits("QTipLabel"))
@@ -632,9 +676,9 @@ public:
                 if (bar->property("yoruToolbar").toBool())
                     return;
                 bar->setProperty("yoruToolbar", true);
-                bar->setStyleSheet(R"(
+                bar->setStyleSheet(QStringLiteral(R"(
                     QToolBar#mainToolBar {
-                        background: #100f19;
+                        background: %1;
                         border: none;
                         padding: 7px;
                         spacing: 4px;
@@ -647,13 +691,14 @@ public:
                     }
                     QToolBar#mainToolBar > QToolButton:hover { background: #252236; }
                     QToolBar#mainToolBar > QToolButton:checked,
-                    QToolBar#mainToolBar > QToolButton:pressed { background: #40355f; }
+                    QToolBar#mainToolBar > QToolButton:pressed { background: %2; }
                     QToolBar#mainToolBar > QToolButton:focus { border: 1px solid #ab96dd; }
                     QToolBar#mainToolBar > QToolButton::menu-indicator { image: none; }
                     DolphinUrlNavigator, DolphinUrlNavigator > QAbstractButton {
-                        color: #cfb5ff;
+                        color: %3;
                     }
-                )");
+                )").arg(theme().windowBackground.name(), theme().highlight(QColor("#40355f"), .23).name(),
+                        theme().highlight(QColor("#cfb5ff")).name()));
             });
         }
         if (w->inherits("Baloo::FileMetaDataWidget") || w->inherits("InformationPanelContent")) {

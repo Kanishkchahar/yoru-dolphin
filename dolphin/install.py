@@ -6,10 +6,20 @@ import fcntl
 import hashlib
 import json
 import os
-from pathlib import Path
 import shutil
 import subprocess
 import tempfile
+from pathlib import Path
+
+from theme import appearance, render
+
+
+def parse_appearance(text):
+    try:
+        return appearance(text)
+    except ValueError as error:
+        raise argparse.ArgumentTypeError(str(error)) from error
+
 
 SOURCE = Path(__file__).resolve().parent
 HOME = Path.home()
@@ -85,7 +95,7 @@ def replace(path, contents, mode):
         tmp.unlink(missing_ok=True)
 
 
-def configure(work, original, record, remove, layout):
+def configure(work, original, record, remove, layout, sizes):
     # Stage only Dolphin's preferences. Let KDE preserve its own escaping rules.
     staged = work / "dolphinrc"
     staged.write_bytes(original or b"")
@@ -94,15 +104,21 @@ def configure(work, original, record, remove, layout):
     # preference once, when we first manage it, and keep later user edits.
     tracked = {(group, key) for group, key, _, _ in keys}
     if not remove:
-        for group, key, value in SETTINGS + (LAYOUT if layout else []):
+        requested = {(g, k): value for g, k, value in SETTINGS + (LAYOUT if layout else [])}
+        requested.update(sizes)
+        for (group, key), value in requested.items():
             if (group, key) not in tracked:
                 args = ["--file", str(staged), "--group", group, "--key", key]
                 old = subprocess.check_output(["kreadconfig6", *args, "--default", "__unset__"],
                                               text=True).rstrip("\n")
                 keys.append([group, key, value, None if old == "__unset__" else old])
-    for group, key, value, old in keys:
+    for entry in keys:
+        group, key, value, old = entry
         args = ["--file", str(staged), "--group", group, "--key", key]
-        if (group, key) in tracked:
+        if (group, key) in sizes:
+            # An explicit zoom edit keeps the first backup for removal.
+            value = entry[2] = sizes[group, key]
+        elif (group, key) in tracked:
             now = subprocess.check_output(["kreadconfig6", *args], text=True).rstrip("\n")
             if now != value:
                 print(f"Keeping changed setting {key}")
@@ -116,7 +132,7 @@ def configure(work, original, record, remove, layout):
     return result
 
 
-def apply(work, remove, layout, record):
+def apply(work, remove, layout, record, sizes):
     destinations = FILES.copy()
     if str(ENV_FILE) in record["files"] or (not remove and
             str(PLUGIN) not in os.environ.get("QT_PLUGIN_PATH", "").split(os.pathsep)):
@@ -156,7 +172,7 @@ def apply(work, remove, layout, record):
             changes[path] = (before, mode, after, new_mode)
 
     before = read(RC)
-    after = configure(work, before, record, remove, layout)
+    after = configure(work, before, record, remove, layout, sizes)
     if before != after:
         mode = RC.stat().st_mode & 0o777 if before is not None else 0o600
         changes[RC] = (before, mode, after, mode)
@@ -186,12 +202,27 @@ def main():
     mode.add_argument("--layout", action="store_true", help="use 128px icons and previews and a full-width status bar")
     parser.add_argument("--features", type=features, help="all, none or a comma-separated list of " + ", ".join(FEATURES))
     parser.add_argument("--dry-run", action="store_true", help="preview without building or writing")
+    parser.add_argument("--appearance", type=parse_appearance, help="JSON theme options from Yoru Settings")
+    parser.add_argument("--icon-size", type=int, help="Icons view size in pixels (16–512)")
+    parser.add_argument("--preview-size", type=int, help="Icons view preview size in pixels (16–512)")
     args = parser.parse_args()
+    sizes = {}
+    for key, value in (("IconSize", args.icon_size), ("PreviewSize", args.preview_size)):
+        if value is not None:
+            if not 16 <= value <= 512:
+                parser.error("Sizes must be between 16 and 512 pixels")
+            sizes["IconsMode", key] = str(value)
+    if args.remove and (args.appearance or sizes):
+        parser.error("Appearance and zoom cannot be set during removal")
     if args.remove and args.features is not None:
         parser.error("--features cannot be used with --remove")
     if args.dry_run:
         print("Would restore Yoru Dolphin backups." if args.remove else
               "Would build YoruPlaces and install the Dolphin palette, toolbar and panel settings.")
+        if args.appearance:
+            print("Appearance:", json.dumps(args.appearance))
+        for (_, key), value in sizes.items():
+            print(f"Would set {key} to {value}px")
         if args.layout:
             print("Would also set 128px Icons view sizes and show the full-width status bar.")
         if args.features is not None:
@@ -213,13 +244,17 @@ def main():
             return
         record = json.loads(RECORD.read_text()) if RECORD.exists() else {"files": {}, "keys": [], "had_rc": RC.exists()}
         if not args.remove:
+            if args.appearance is not None:
+                record["appearance"] = args.appearance
+            if "appearance" in record:
+                render(SOURCE / "YoruDolphin.colors", Path(temp) / "YoruDolphin.colors", record["appearance"])
             selected = args.features if args.features is not None else record.get("features", [])
             record["features"] = selected
             if "sizes" in selected and not shutil.which("filelight"):
                 raise SystemExit("Install Filelight to enable folder size charts.")
             print("Optional features:", ", ".join(selected) or "none")
             subprocess.run([SOURCE / "build.sh", temp, ",".join(selected)], check=True)
-        apply(Path(temp), args.remove, args.layout, record)
+        apply(Path(temp), args.remove, args.layout, record, sizes)
 
 
 if __name__ == "__main__":

@@ -1,6 +1,7 @@
 """Test the portable theme and exercise the installer without touching the desktop."""
 
 import configparser
+import importlib.util
 import json
 import os
 from pathlib import Path
@@ -327,6 +328,70 @@ class DolphinInstall(unittest.TestCase):
         self.assertIn("PreviewSize=176", self.rc.read_text())
         self.invoke("--remove")
         self.assertIn("PreviewSize=176", self.rc.read_text())
+
+    def test_custom_appearance_and_zoom(self):
+        self.rc.parent.mkdir()
+        self.rc.write_text("[IconsMode]\nIconSize=64\nPreviewSize=160\n")
+        options = {"background": "#1b2b34", "accent": "#93e3d0", "radius": 0, "gap": 15, "duration": 0}
+        self.invoke("--appearance", json.dumps(options), "--icon-size", "96")
+        self.assertIn("IconSize=96", self.rc.read_text())
+        self.assertIn("PreviewSize=160", self.rc.read_text())
+        palette = configparser.ConfigParser()
+        palette.read(self.palette)
+        self.assertEqual(palette["Colors:View"]["BackgroundNormal"], "27,43,52")
+        self.assertEqual(palette["Yoru"]["Accent"], "#93e3d0")
+        self.assertEqual(palette.getint("Yoru", "Duration"), 0)
+        self.assertEqual(palette.getint("Yoru", "Radius"), 0)
+        original = self.palette.read_bytes()
+        self.invoke()
+        self.assertEqual(self.palette.read_bytes(), original)
+        self.invoke("--appearance", "{}", "--icon-size", "128", "--preview-size", "192")
+        self.assertEqual(self.palette.read_bytes(), (ROOT / "YoruDolphin.colors").read_bytes())
+        self.assertIn("PreviewSize=192", self.rc.read_text())
+        self.invoke("--remove")
+        self.assertIn("IconSize=64", self.rc.read_text())
+        self.assertIn("PreviewSize=160", self.rc.read_text())
+
+    def test_invalid_appearance_does_not_write(self):
+        for bad in ({"radius": -1}, {"duration": True}, {"gap": 1}, {"accent": "#111111"},
+                    {"background": "#eeeeee"}, {"extra": 1}, {"accent": "#xxxxxx"}):
+            self.invoke("--appearance", json.dumps(bad), success=False)
+        self.invoke("--preview-size", "513", success=False)
+        self.invoke("--remove", "--icon-size", "128", success=False)
+        self.assertEqual(list(self.home.iterdir()), [])
+
+    @unittest.skipUnless(importlib.util.find_spec("PySide6"), "optional PySide6 settings panel")
+    def test_settings_round_trip(self):
+        options = {"duration": 0, "radius": 0, "gap": 7, "accent": "#8de4d3"}
+        self.invoke("--appearance", json.dumps(options), "--preview-size", "144", "--features", "menu,preview")
+        original = self.rc.read_bytes()
+        program = """
+import json
+from settings import QApplication, Settings, DEFAULTS
+app = QApplication([])
+window = Settings()
+window.show()
+app.processEvents()
+args = window.arguments()
+assert '--preview-size' not in args and '--icon-size' not in args
+assert window.inputs['PreviewSize'].value() == 144
+assert args[args.index('--features') + 1] == 'menu,preview'
+options = json.loads(args[args.index('--appearance') + 1])
+assert options['radius'] == options['duration'] == 0
+assert options['gap'] == 7 and options['accent'] == '#8de4d3'
+window.inputs['radius'].setValue(20)
+assert window.preview.options['radius'] == 20
+window.change('accent', '#010101')
+assert not window.apply.isEnabled()
+window.reset.click()
+assert window.preview.options == DEFAULTS
+assert window.apply.isEnabled() and 'none' in window.arguments()
+assert window.inputs['PreviewSize'].value() == 128
+window.close()
+"""
+        subprocess.run([sys.executable, "-c", program], cwd=self.source, check=True, timeout=15,
+                       env={**self.env, "QT_QPA_PLATFORM": "offscreen"})
+        self.assertEqual(original, self.rc.read_bytes())
 
     def test_keep_symlink(self):
         self.rc.parent.mkdir()
