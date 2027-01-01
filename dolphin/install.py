@@ -54,7 +54,7 @@ FILES = {
     DATA / "kxmlgui5/dolphin/dolphinui.rc": "dolphinui.rc",
     **{DATA / "yoru-dolphin" / name: name for name in
        ("build.sh", "icons.py", "places.cpp", "overlays.cpp", "overlays.json", "yoru.json", "README.md",
-        "actions.cpp", "actions.json", "filetools.h", "preview.cpp", "badges.h")},
+        "actions.cpp", "actions.json", "filetools.h", "preview.cpp", "roundedpreview.h", "badges.h")},
 }
 
 

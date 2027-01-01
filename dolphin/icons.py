@@ -455,9 +455,11 @@ MaxSize=512
 """
 
 
-def symbol(path):
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" '
-            f'fill="none" stroke="#cec6e7" stroke-width="1.45" stroke-linejoin="round" '
+def symbol(path, *, place=False):
+    # Leave space before the label without changing KDE's row or click targets.
+    box, stroke = ("0 -2 28 28", 1.7) if place else ("0 0 24 24", 1.45)
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="{box}" '
+            f'fill="none" stroke="#cec6e7" stroke-width="{stroke}" stroke-linejoin="round" '
             f'stroke-linecap="round"><path d="{path}"/></svg>')
 
 
@@ -517,7 +519,7 @@ def generate(output):
         add(f"24x24/actions/{name}.svg", symbol(path))
     for group, path in FOLDERS.items():
         for name in group.split():
-            add(f"24x24/places/{name}.svg", symbol(path))
+            add(f"24x24/places/{name}.svg", symbol(path, place=True))
     (output / "icons.qrc").write_text(f'<RCC><qresource prefix="/icons">{"".join(entries)}</qresource></RCC>')
 
 

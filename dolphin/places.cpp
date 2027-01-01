@@ -1,4 +1,5 @@
 // Yoru Places. Keep KDE's native views and their item delegates.
+#include "roundedpreview.h"
 #include <KFilePlacesModel>
 #include <KFilePlacesView>
 #include <KLocalizedString>
@@ -16,17 +17,84 @@
 #include <QPainterPath>
 #include <QProxyStyle>
 #include <QScrollBar>
+#include <QSplitter>
 #include <QStyleFactory>
 #include <QStyleOption>
 #include <QStylePlugin>
 #include <QTimer>
 #include <QToolBar>
+#include <QVariantAnimation>
 
 #ifdef YORU_PREVIEW
 void installYoruPreview(QAbstractScrollArea* container);
 #endif
 
-static constexpr QColor panelBackground(0x12, 0x12, 0x1c);
+static constexpr QColor windowBackground(0x10, 0x0f, 0x19);
+static constexpr QColor panelBackground(0x19, 0x18, 0x28);
+static constexpr int paneGap = 9;
+static constexpr int paneRadius = 18;
+
+static void paintPane(QWidget* pane, QColor fill, QColor edge)
+{
+    QPainter p(pane);
+    p.setRenderHint(QPainter::Antialiasing);
+    p.fillRect(pane->rect(), windowBackground);
+    p.setBrush(fill);
+    p.setPen(edge);
+    p.drawRoundedRect(QRectF(pane->rect()).adjusted(.5, .5, -.5, -.5), paneRadius, paneRadius);
+}
+
+static void paintDivider(QPainter& p, QRect area, bool hovered)
+{
+    p.fillRect(area, windowBackground);
+    if (!hovered)
+        return;
+    if (area.width() < area.height())
+        area.adjust(3, paneRadius, -3, -paneRadius);
+    else
+        area.adjust(paneRadius, 3, -paneRadius, -3);
+    if (!area.isEmpty())
+        p.fillRect(area, QColor("#9983ca"));
+}
+
+// The native navigator lays out the visible path in reading order. Let KDE
+// handle hit testing, dropdown arrows, URL editing and the button labels.
+static void paintLocation(QWidget* button)
+{
+    auto nav = qobject_cast<KUrlNavigator*>(button->parentWidget());
+    if (!nav || nav->isUrlEditable() || !nav->layout())
+        return;
+    for (int i = nav->layout()->count() - 1; i >= 0; --i) {
+        auto part = nav->layout()->itemAt(i)->widget();
+        if (!part || part->isHidden() || !part->inherits("KDEPrivate::KUrlNavigatorButton"))
+            continue;
+        if (part == button) {
+            QPainter p(button);
+            p.setRenderHint(QPainter::Antialiasing);
+            p.setPen(Qt::NoPen);
+            p.setBrush(nav->isActive() ? QColor("#362c50") : QColor("#211e31"));
+            p.drawRoundedRect(button->rect().adjusted(0, 2, 0, -2), 9, 9);
+        }
+        break;
+    }
+}
+
+static void paintStorage(QWidget* bar)
+{
+    const int used = qBound(0, bar->property("value").toInt(), 100);
+    const QRect track(0, (bar->height() - 6) / 2, bar->width(), 6);
+    QPainter p(bar);
+    p.setRenderHint(QPainter::Antialiasing);
+    p.setPen(Qt::NoPen);
+    p.setBrush(QColor("#3b3652"));
+    p.drawRoundedRect(track, 3, 3);
+    if (!used)
+        return;
+    auto fill = track;
+    fill.setWidth(qMax(1, qRound(track.width() * used / 100.0)));
+    p.setBrush(used >= 95 ? QColor("#f49aaa") : used >= 85 ? QColor("#f0c28f") : QColor("#b49beb"));
+    p.drawRoundedRect(QStyle::visualRect(bar->layoutDirection(), track, fill), 3, 3);
+}
 
 // Follow Dolphin's own empty-state label without replacing its text or input handling.
 class EmptyFolder final : public QWidget {
@@ -83,9 +151,32 @@ public:
 };
 
 // KFilePlacesView needs its private delegate for device actions and selection.
-// Paint only the section labels without intercepting input.
+// Paint the section labels and selection mark without intercepting input.
 class PlacesOverlay final : public QWidget {
     KFilePlacesView* view;
+    // Animate just the Places viewport and respect the style's motion preference.
+    QVariantAnimation* transition(const QString& name)
+    {
+        auto viewport = view->viewport();
+        auto animation = new QVariantAnimation(viewport);
+        animation->setObjectName(name);
+        animation->setStartValue(0.0);
+        animation->setEndValue(1.0);
+        animation->setDuration(140);
+        animation->setEasingCurve(QEasingCurve::OutCubic);
+        animation->setCurrentTime(animation->duration());
+        connect(animation, &QVariantAnimation::valueChanged, viewport, [viewport] { viewport->update(); });
+        return animation;
+    }
+    void play(QVariantAnimation* animation)
+    {
+        animation->stop();
+        if (isVisible() && view->style()->styleHint(QStyle::SH_Widget_Animate, nullptr, view))
+            animation->start();
+        else
+            animation->setCurrentTime(animation->duration());
+    }
+    QVariantAnimation* reveal;
     bool eventFilter(QObject* object, QEvent* event) override
     {
         if (event->type() == QEvent::Resize && object == parentWidget())
@@ -113,7 +204,17 @@ class PlacesOverlay final : public QWidget {
                 continue;
             auto idx = model->index(i, 0);
             QRect r = view->visualRect(idx);
-            if (!r.intersects(rect()) || r.height() < row + 16)
+            if (!r.intersects(rect()))
+                continue;
+            if (view->selectionModel()->isSelected(idx)) {
+                const int h = qRound(16 * reveal->currentValue().toReal());
+                const QRect mark(r.left() - 4, r.bottom() + 1 - (row + h) / 2, 3, h);
+                p.setRenderHint(QPainter::Antialiasing);
+                p.setPen(Qt::NoPen);
+                p.setBrush(QColor("#d2b9ff"));
+                p.drawRoundedRect(QStyle::visualRect(direction, r, mark), 1.5, 1.5);
+            }
+            if (r.height() < row + 16)
                 continue;
             QString title = idx.data(KFilePlacesModel::GroupRole).toString();
             if (title.isEmpty())
@@ -137,6 +238,13 @@ public:
         setAttribute(Qt::WA_NoSystemBackground);
         setGeometry(parentWidget()->rect());
         parentWidget()->installEventFilter(this);
+        reveal = transition("yoruReveal");
+        auto hover = transition("yoruHover");
+        connect(v, &QAbstractItemView::entered, this, [this, hover] { play(hover); });
+        connect(v->selectionModel(), &QItemSelectionModel::selectionChanged, this, [this] {
+            update();
+            play(reveal);
+        });
         show();
     }
 };
@@ -147,8 +255,7 @@ class Panel : public QObject {
     {
         if (obj != dock || ev->type() != QEvent::Paint || dock->isFloating())
             return false;
-        QPainter p(dock);
-        p.fillRect(dock->rect(), panelBackground);
+        paintPane(dock, panelBackground, QColor("#2c293f"));
         return true;
     }
 
@@ -159,13 +266,13 @@ public:
     {
         const bool places = d->objectName() == "placesDock";
         dock->setProperty("yoruDock", true);
-        dock->setContentsMargins(places ? QMargins(16, 0, 16, 0) : QMargins(20, 0, 20, 0));
+        dock->setContentsMargins(places ? QMargins(10, 6, 10, 6) : QMargins(14, 6, 14, 6));
         dock->installEventFilter(this);
         if (auto v = d->findChild<KFilePlacesView*>()) {
             v->viewport()->setProperty("yoruPlaces", true);
-            v->setStyleSheet("KFilePlacesView {padding-top: 12px; padding-bottom: 12px; border: 0; "
+            v->setStyleSheet("KFilePlacesView {padding: 12px 4px; border: 0; "
                              "background: transparent; color: #deddeb; }");
-            v->setSpacing(3);
+            v->setSpacing(4);
             new PlacesOverlay(v);
             v->setFrameShape(QFrame::NoFrame);
             v->setAutoFillBackground(false);
@@ -184,23 +291,23 @@ public:
                 InformationPanelContent > QTextEdit { color: #eae4ff; font-size: %2; }
                 InformationPanelContent > KSeparator {
                     border: none;
-                    background: #2d2a40;
+                    background: #39344e;
                 }
                 Baloo--FileMetaDataWidget QLabel {
                     color: #f3efff;
                     font-size: %1;
                 }
-                Baloo--FileMetaDataWidget QLabel[objectName^="L_"] { color: #b4b1c7; }
+                Baloo--FileMetaDataWidget QLabel[objectName^="L_"] { color: #c0b5db; }
                 KCommentWidget QPlainTextEdit {
-                    background: #1c1b2a;
-                    border: 1px solid #2c293d;
-                    border-radius: 8px;
+                    background: #211f33;
+                    border: 1px solid #37324c;
+                    border-radius: 10px;
                     padding: 5px;
                     color: #f3efff;
                 }
                 KCommentWidget QPlainTextEdit:hover {border-color: #786597;}
                 KCommentWidget QPlainTextEdit:focus {border-color: #b39be6;}
-            )").arg(size(0.92), size(1.18)));
+            )").arg(size(0.94), size(1.12)));
         }
     }
 };
@@ -237,9 +344,9 @@ class YoruStyle final : public QProxyStyle {
             p.setBrush(Qt::NoBrush);
             p.setPen(selected ? QColor("#c6aff9") : QColor("#9381c3"));
         } else {
-            if (selected && !tile)
-                p.setPen(QColor("#7562a1"));
-            p.setBrush(selected ? (hovered ? QColor("#4a3e6a") : QColor("#40355f")) : QColor("#242234"));
+            if (selected)
+                p.setPen(hovered ? QColor("#b199e0") : QColor("#8e78bd"));
+            p.setBrush(selected ? (hovered ? QColor("#493d69") : QColor("#392f55")) : QColor("#302b46"));
         }
         p.drawRoundedRect(rect, radius, radius);
         p.restore();
@@ -250,11 +357,39 @@ class YoruStyle final : public QProxyStyle {
         auto widget = qobject_cast<QWidget*>(object);
         if (!widget)
             return QProxyStyle::eventFilter(object, event);
+        if (event->type() == QEvent::Paint) {
+            if (widget->inherits("DolphinViewContainer")) {
+                auto split = qobject_cast<QSplitter*>(widget->parentWidget());
+                const bool active = split && split->count() > 1 && widget->isAncestorOf(split->focusWidget());
+                paintPane(widget, widget->palette().base().color(), active ? QColor("#9982ca") : QColor("#38334e"));
+            } else if (widget->inherits("KDEPrivate::KUrlNavigatorButton")) {
+                paintLocation(widget);
+            } else if (widget->inherits("Baloo::FileMetaDataWidget")) {
+                // Separate file properties from editable tags, ratings and comments.
+                if (auto tags = widget->findChild<QLabel*>("L_tags", Qt::FindDirectChildrenOnly);
+                    tags && tags->isVisible() && tags->y() > tags->height()) {
+                    QPainter p(widget);
+                    p.fillRect(0, tags->y() - 5, widget->width(), 1, QColor("#332f46"));
+                }
+            } else if (widget->inherits("KCapacityBar") && widget->property("text").toString().isEmpty()) {
+                paintStorage(widget);
+                return true;
+            } else if (widget->inherits("DolphinTabPageSplitterHandle")) {
+                QPainter p(widget);
+                paintDivider(p, widget->rect(), widget->underMouse());
+                return true;
+            } else if (widget->inherits("DolphinMainWindow")) {
+                // Keep Breeze's full-width toolbar rule out of the side margins.
+                QPainter p(widget);
+                p.fillRect(0, 0, paneGap, widget->height(), windowBackground);
+                p.fillRect(widget->width() - paneGap, 0, paneGap, widget->height(), windowBackground);
+            }
+        }
         // Dolphin creates the preview lazily. Let it grow with the panel, leaving room for details.
         if (event->type() == QEvent::Resize && widget->inherits("InformationPanelContent")) {
             for (auto child : widget->findChildren<QWidget*>(Qt::FindDirectChildrenOnly)) {
                 if (child->inherits("PixmapViewer")) {
-                    child->setMaximumHeight(qMax(child->minimumHeight(), widget->height() * 3 / 10));
+                    child->setMaximumHeight(qMax(child->minimumHeight(), widget->height() * 36 / 100));
                     break;
                 }
             }
@@ -263,9 +398,9 @@ class YoruStyle final : public QProxyStyle {
         if (event->type() == QEvent::LayoutRequest && widget->inherits("Baloo::FileMetaDataWidget")) {
             auto grid = qobject_cast<QGridLayout*>(widget->layout());
             if (grid) {
-                if (grid->verticalSpacing() != 12) {
-                    grid->setVerticalSpacing(12);
-                    grid->setContentsMargins(0, 12, 0, 0);
+                if (grid->verticalSpacing() != 9) {
+                    grid->setVerticalSpacing(9);
+                    grid->setContentsMargins(0, 14, 0, 0);
                 }
                 for (int i = 0; i < grid->count(); ++i) {
                     auto item = grid->itemAt(i);
@@ -300,8 +435,9 @@ public:
     }
     int pixelMetric(PixelMetric metric, const QStyleOption* opt, const QWidget* w) const override
     {
-        if (metric == PM_DockWidgetSeparatorExtent)
-            return 5;
+        if (metric == PM_DockWidgetSeparatorExtent ||
+            (metric == PM_SplitterWidth && w && w->inherits("DolphinTabPageSplitter")))
+            return paneGap;
         if ((metric == PM_MenuVMargin || metric == PM_MenuHMargin) && qobject_cast<const QMenu*>(w))
             return 6;
         return QProxyStyle::pixelMetric(metric, opt, w);
@@ -309,6 +445,18 @@ public:
     void drawControl(ControlElement ce, const QStyleOption* option, QPainter* p,
         const QWidget* widget = nullptr) const override
     {
+        if (ce == CE_TabBarTabShape && widget && widget->inherits("DolphinTabBar")) {
+            const bool selected = option->state.testFlag(State_Selected);
+            if (selected || option->state.testFlag(State_MouseOver)) {
+                p->save();
+                p->setRenderHint(QPainter::Antialiasing);
+                p->setPen(Qt::NoPen);
+                p->setBrush(selected ? QColor("#40355f") : QColor("#252239"));
+                p->drawRoundedRect(option->rect.adjusted(2, 0, -2, -4), 9, 9);
+                p->restore();
+            }
+            return;
+        }
         if (ce == CE_MenuItem && qobject_cast<const QMenu*>(widget)) {
             auto item = qstyleoption_cast<const QStyleOptionMenuItem*>(option);
             if (item && item->state.testFlag(State_Selected) && item->state.testFlag(State_Enabled)) {
@@ -329,7 +477,7 @@ public:
         if (ce == CE_HeaderSection && option && isFileView(widget)) {
             const auto rect = option->rect;
             const bool hovered = option->state.testFlag(State_MouseOver);
-            p->fillRect(rect, hovered ? QColor("#312b47") : QColor("#211e32"));
+            p->fillRect(rect, hovered ? QColor("#373051") : QColor("#28253b"));
             p->fillRect(rect.left(), rect.bottom(), rect.width(), 1, QColor("#39334c"));
             p->fillRect(rect.right(), rect.top() + 8, 1, rect.height() - 16, QColor("#4b4363"));
             return;
@@ -339,6 +487,8 @@ public:
     void drawPrimitive(PrimitiveElement pe, const QStyleOption* option, QPainter* p,
         const QWidget* widget = nullptr) const override
     {
+        if (pe == PE_FrameTabBarBase && widget && widget->inherits("DolphinTabBar"))
+            return;
         if (widget && (pe == PE_PanelTipLabel ||
             ((pe == PE_PanelMenu || pe == PE_FrameMenu) && qobject_cast<const QMenu*>(widget)))) {
             if (pe != PE_FrameMenu) {
@@ -376,9 +526,13 @@ public:
                 p->save();
                 p->setRenderHint(QPainter::Antialiasing);
                 p->setPen(Qt::NoPen);
+                if (!selected) {
+                    if (auto hover = viewport->findChild<QVariantAnimation*>("yoruHover", Qt::FindDirectChildrenOnly))
+                        p->setOpacity(p->opacity() * hover->currentValue().toReal());
+                }
                 QLinearGradient fill(area.topLeft(), area.topRight());
-                fill.setColorAt(0, selected ? QColor("#493b69") : QColor("#252236"));
-                fill.setColorAt(1, selected ? QColor("#302945") : QColor("#1f1d2e"));
+                fill.setColorAt(0, selected ? QColor("#514271") : QColor("#302b46"));
+                fill.setColorAt(1, selected ? QColor("#392f56") : QColor("#252239"));
                 p->setBrush(fill);
                 p->drawRoundedRect(area, 9, 9);
                 p->restore();
@@ -386,22 +540,41 @@ public:
             }
         }
         if (pe == PE_IndicatorDockWidgetResizeHandle && option) {
-            p->fillRect(option->rect, panelBackground);
-            if (option->state.testFlag(State_MouseOver)) {
-                auto line = option->rect;
-                if (line.width() < line.height())
-                    line.adjust(2, 0, -2, 0);
-                else
-                    line.adjust(0, 2, 0, -2);
-                p->fillRect(line, QColor("#9983ca"));
-            }
+            paintDivider(*p, option->rect, option->state.testFlag(State_MouseOver));
             return;
         }
         QProxyStyle::drawPrimitive(pe, option, p, widget);
     }
     void polish(QWidget* w) override
     {
+        // Qt runs the most recently installed filter first. Let Breeze paint the toolbar first.
+        if (w->inherits("DolphinMainWindow")) {
+            w->installEventFilter(this);
+            w->setContentsMargins(paneGap, 0, paneGap, paneGap);
+        }
         QProxyStyle::polish(w);
+        if (w->inherits("PixmapViewer") && w->parentWidget()
+            && w->parentWidget()->inherits("InformationPanelContent") && !w->graphicsEffect())
+            w->setGraphicsEffect(new RoundedPreview);
+        if (w->inherits("DolphinTabPageSplitterHandle"))
+            w->installEventFilter(this);
+        if (w->inherits("KDEPrivate::KUrlNavigatorButton") && w->parentWidget()
+            && w->parentWidget()->inherits("DolphinUrlNavigator"))
+            w->installEventFilter(this);
+        if (w->inherits("DolphinTabPageSplitter") && !w->property("yoruSplit").toBool()) {
+            w->setProperty("yoruSplit", true);
+            connect(qApp, &QApplication::focusChanged, w, [w](QWidget*, QWidget* now) {
+                auto split = qobject_cast<QSplitter*>(w);
+                if (split && split->count() > 1 && split->isAncestorOf(now))
+                    for (int i = 0; i < split->count(); ++i)
+                        split->widget(i)->update();
+            });
+        }
+        if (w->inherits("DolphinViewContainer")) {
+            // Inset the native, rectangular viewport so it clears the curved border.
+            w->setContentsMargins(8, 8, 8, 8);
+            w->installEventFilter(this);
+        }
         if (qobject_cast<QMenu*>(w) || w->inherits("QTipLabel"))
             w->setAttribute(Qt::WA_TranslucentBackground);
         if (auto label = qobject_cast<QLabel*>(w); label && label->parentWidget()
@@ -425,11 +598,7 @@ public:
             w->setFont(font);
         }
         if (w->inherits("KCapacityBar") && w->parentWidget() && w->parentWidget()->inherits("StatusBarSpaceInfo")) {
-            w->setProperty("continuous", true);
-            w->setProperty("barHeight", 5);
-            auto palette = w->palette();
-            palette.setColor(QPalette::Highlight, QColor("#aa95df"));
-            w->setPalette(palette);
+            w->installEventFilter(this);
         }
         if (auto view = qobject_cast<QAbstractScrollArea*>(w); view &&
             (view->inherits("KItemListContainer") || view->inherits("KFilePlacesView") || view->inherits("InformationPanel"))) {
@@ -465,7 +634,7 @@ public:
                 bar->setProperty("yoruToolbar", true);
                 bar->setStyleSheet(R"(
                     QToolBar#mainToolBar {
-                        background: #12121c;
+                        background: #100f19;
                         border: none;
                         padding: 7px;
                         spacing: 4px;

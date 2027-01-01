@@ -2,13 +2,17 @@
 
 [Planned features and release checklist](TODO.md)
 
-Yoru Dolphin uses the Midnight Lavender palette. The toolbar and both side panels share a deep midnight background. The file view is a shade lighter, with pale filenames and soft violet selections. Places uses small lavender headings. Information scales the preview with the panel height and aligns file details in two columns beneath the filename. Both panels keep Dolphin’s own shortcuts, context menus and device controls.
+Yoru Dolphin uses the Midnight Lavender palette. A dark toolbar and narrow gaps frame three rounded panes. The lighter file view stands out against the violet side panels. Drag the gaps to resize the panels or split views. In split view, a lavender outline marks the active pane.
+
+Places marks the current location with a slim lavender bar. Hover and selection transitions follow the Qt style’s animation setting. Information scales the preview with the panel height and separates file details from tags, ratings and comments. Rectangular previews have rounded corners in Information and in Quick Look for images and videos. The file grid uses Dolphin’s native thumbnails.
 
 ![Dolphin with the Yoru theme applied to sample folders](../docs/images/yoru-dolphin.png)
 
 In Icons view, a lavender mark above the focused icon leaves room for long filenames. Details view uses an outline around the focused row. Both views use a soft violet fill for selected items. Rounded menus keep the native shortcuts, check marks and submenu arrows. Tooltips and inline renaming use matching dark surfaces. The slim scrollbar keeps Breeze’s full drag area. Empty folders show a lavender illustration above Dolphin’s translated message when space permits.
 
-The toolbar uses borderless lavender breadcrumbs. Press **Ctrl+L** to edit the path in a focused text field. With Yoru Line selected, Dolphin uses mint for Downloads, blue for Documents and rose for Pictures. Ordinary folders stay lavender and the small Places symbols stay monochrome. Favorites, Network and locked folders have distinct emblems, and a lifted lid shows when Trash contains files. Video files without thumbnails use a lavender play icon. If you use another icon theme, Dolphin keeps that theme.
+The toolbar highlights the current folder in lavender. Press **Ctrl+L** to edit the path in a focused text field. The storage bar turns peach at 85% used and rose at 95%.
+
+With Yoru Line selected, Dolphin uses mint for Downloads, blue for Documents and rose for Pictures. Ordinary folders stay lavender and the small Places symbols stay monochrome. Favorites, Network and locked folders have distinct emblems, and a lifted lid shows when Trash contains files. Video files without thumbnails use a lavender play icon. If you use another icon theme, Dolphin keeps that theme.
 
 KDE generates folder collages separately using the desktop icon theme. For plain lavender folders, uncheck **Folders** in Dolphin’s **Previews** settings. Leave the image formats checked to keep previews of individual pictures. The installer preserves your preview choices.
 

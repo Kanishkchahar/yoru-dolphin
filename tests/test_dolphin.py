@@ -119,6 +119,14 @@ class DolphinTheme(unittest.TestCase):
             linear = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in channels]
             return sum(weight * value for weight, value in zip((0.2126, 0.7152, 0.0722), linear))
 
+        # The gaps match the toolbar, and rows get brighter up to the selection.
+        window = colors["Colors:Window"]["BackgroundNormal"]
+        self.assertEqual(window, colors["Colors:Header"]["BackgroundNormal"])
+        view = colors["Colors:View"]
+        self.assertLess(luminance(window), luminance(view["BackgroundNormal"]))
+        self.assertLess(luminance(view["BackgroundNormal"]), luminance(view["BackgroundAlternate"]))
+        self.assertLess(luminance(view["BackgroundAlternate"]), luminance(colors["Colors:Selection"]["BackgroundNormal"]))
+
         # Keep links and status messages readable even when a row is selected.
         for section in colors.sections():
             if not section.startswith("Colors:"):
@@ -238,6 +246,8 @@ class DolphinInstall(unittest.TestCase):
         self.assertFalse(self.actions.exists())
         icons = self.home / ".local/share/yoru-dolphin/icons.py"
         self.assertEqual(icons.read_bytes(), (ROOT / "icons.py").read_bytes())
+        header = icons.with_name("roundedpreview.h")
+        self.assertEqual(header.read_bytes(), (ROOT / header.name).read_bytes())
         self.assertFalse((self.home / ".local/share/icons").exists())
         self.assertIn("widgetStyle=YoruPlaces", self.rc.read_text())
         self.assertNotIn("PreviewSize=", self.rc.read_text())
@@ -245,6 +255,7 @@ class DolphinInstall(unittest.TestCase):
         self.assertFalse(self.plugin.exists())
         self.assertFalse(self.overlay.exists())
         self.assertFalse(icons.exists())
+        self.assertFalse(header.exists())
         self.assertFalse(self.rc.exists())
 
     def test_features(self):

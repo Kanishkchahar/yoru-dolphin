@@ -1,4 +1,5 @@
 // Keep the Space shortcut local to the active Dolphin file view.
+#include "roundedpreview.h"
 #include <KCoreDirLister>
 #include <KIO/PreviewJob>
 #include <QAbstractScrollArea>
@@ -91,7 +92,10 @@ QWidget* previewPage(const KFileItem& item, QSize size)
         items.append(item);
         auto job = KIO::filePreview(items, bounds);
         job->setScaleType(KIO::PreviewJob::Scaled);
-        QObject::connect(job, &KIO::PreviewJob::gotPreview, body, [body, bounds](const KFileItem&, const QPixmap& pixmap) {
+        const bool round = mime.name().startsWith("image/") || mime.name().startsWith("video/");
+        QObject::connect(job, &KIO::PreviewJob::gotPreview, body, [body, bounds, round](const KFileItem&, const QPixmap& pixmap) {
+            if (round)
+                body->setGraphicsEffect(new RoundedPreview);
             body->setPixmap(pixmap.scaled(bounds, Qt::KeepAspectRatio, Qt::SmoothTransformation));
         });
         QObject::connect(job, &KIO::PreviewJob::failed, body, [body] { body->setText("No preview available for this file."); });

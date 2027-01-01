@@ -13,6 +13,35 @@ public:
 class PreviewTest : public QObject {
     Q_OBJECT
 private Q_SLOTS:
+    void roundedPreview()
+    {
+        QWidget panel;
+        panel.resize(140, 100);
+        panel.setStyleSheet("QWidget {background: black;}");
+        QLabel viewer(&panel);
+        viewer.setAttribute(Qt::WA_StyledBackground, false);
+        viewer.setStyleSheet("background: transparent;");
+        viewer.setGeometry(panel.rect());
+        viewer.setAlignment(Qt::AlignCenter);
+        viewer.setGraphicsEffect(new RoundedPreview);
+        QPixmap photo(100, 60);
+        photo.fill(Qt::white);
+        viewer.setPixmap(photo);
+        panel.show();
+        const auto result = panel.grab().toImage();
+        QCOMPARE(result.pixelColor(20, 20), QColor(Qt::black));
+        QCOMPARE(result.pixelColor(70, 20), QColor(Qt::white));
+        QCOMPARE(result.pixelColor(70, 50), QColor(Qt::white));
+        // An irregular transparent icon must keep even its outermost pixels.
+        photo.fill(Qt::transparent);
+        QPainter p(&photo);
+        p.fillRect(0, 0, 10, 10, Qt::white);
+        p.fillRect(50, 30, 50, 30, Qt::white);
+        p.end();
+        viewer.setPixmap(photo);
+        QCOMPARE(panel.grab().toImage().pixelColor(20, 20), QColor(Qt::white));
+    }
+
     void navigate()
     {
         QTemporaryDir sample;
