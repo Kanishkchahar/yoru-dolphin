@@ -481,6 +481,14 @@ def large_icons():
         cover = folder_cover(colors, "" if "folder" in names else emblem)
         for name in names:
             yield f"places/{name}.svg", cover
+    # Standard KDE color names still resolve in Breeze outside Dolphin.
+    for name, colors in {
+        "violet": LAVENDER, "green": FOLDER_COLORS["folder-download"],
+        "cyan": FOLDER_COLORS["folder-documents"], "red": FOLDER_COLORS["folder-image"],
+        "orange": ("#eea485", "#995e54", "#ffd1b1", "#f4b793", "#cf836d", "#ffe4cf", "#fff0e7"),
+        "yellow": ("#deb569", "#896d3a", "#ffe5a4", "#e9c784", "#c39f53", "#fff0c5", "#fff5db"),
+    }.items():
+        yield f"places/folder-{name}.svg", folder_cover(colors, "")
     yield "places/user-trash.svg", trash(False)
     yield "places/user-trash-full.svg", trash(True)
 

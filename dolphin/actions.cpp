@@ -211,6 +211,24 @@ public:
                 });
             }
         }
+        if (single && !item.isLink()) {
+            const auto helper = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation)
+                + "/yoru-dolphin/tools.py";
+            if (QFileInfo(helper).isFile()) {
+                auto tool = [&](const QString& title, const QString& icon, const QString& operation) {
+                    add(title, icon, "python3", {"-B", helper, operation, path});
+                };
+                if (item.isDir()) {
+                    tool("Find Duplicate Files…", "edit-find", "duplicates");
+                    tool("Folder Color…", "folder", "color");
+                } else if (images) {
+                    tool("Crop, Rotate or Remove Metadata…", "transform-crop", "edit");
+                } else if (item.isRegularFile() && item.mimetype().startsWith("video/")
+                           && !QStandardPaths::findExecutable("ffmpeg").isEmpty()) {
+                    tool("Convert Video…", "video-x-generic", "video");
+                }
+            }
+        }
         if (images) {
             const auto formats = QImageWriter::supportedImageFormats();
             menu->addSeparator();
