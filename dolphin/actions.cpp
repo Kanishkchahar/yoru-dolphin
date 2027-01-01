@@ -186,6 +186,9 @@ public:
                                 links << Yoru::markdownLink(path);
                             QApplication::clipboard()->setText(links.join('\n'));
                         });
+        const auto compare = Yoru::compareArguments(paths);
+        if (!compare.isEmpty())
+            add("Compare in VS Code", "vscode", "code", compare);
         if (single) {
             menu->addSeparator();
             const QString dir = item.isDir() ? path : QFileInfo(path).absolutePath();

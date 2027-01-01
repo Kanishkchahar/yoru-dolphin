@@ -10,6 +10,18 @@
 #include <QUrl>
 
 namespace Yoru {
+inline QStringList compareArguments(const QStringList& paths)
+{
+    if (paths.size() != 2 || paths[0] == paths[1])
+        return {};
+    for (const auto& path : paths) {
+        const QFileInfo file(path);
+        if (!file.isAbsolute() || !file.isFile() || file.isSymLink() || !file.isReadable())
+            return {};
+    }
+    return {"--diff", paths[0], paths[1]};
+}
+
 inline QString markdownLink(const QString& path)
 {
     auto label = QFileInfo(path).fileName();

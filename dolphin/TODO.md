@@ -1,9 +1,9 @@
 # Yoru Dolphin to-do
 
-## Next up
+## Included in v1.0.0
 
 - [x] **Quick Look navigation** — Use the left and right arrow keys to preview adjacent files in Dolphin’s current sort order without closing the Spacebar preview.
-- [ ] **File comparison** — Show **Compare in VS Code** under **Yoru Tools** when exactly two local files are selected and VS Code is installed.
+- [x] **File comparison** — Show **Compare in VS Code** under **Yoru Tools** when exactly two local files are selected and VS Code is installed.
 - [x] **Theme settings** — Add a panel for changing colors and switching optional features on or off, with a way to restore the defaults.
 
 ## Release

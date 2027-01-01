@@ -24,6 +24,15 @@ int main(int argc, char** argv)
     for (auto path : {"a [b].png", "second.png"})
         assert(image.save(path));
     const QStringList paths{QDir::current().absoluteFilePath("a [b].png"), QDir::current().absoluteFilePath("second.png")};
+    assert(Yoru::compareArguments(paths) == (QStringList{"--diff", paths[0], paths[1]}));
+    assert(Yoru::compareArguments({paths[1], paths[0]})[1] == paths[1]);
+    assert(Yoru::compareArguments({paths[0]}).isEmpty());
+    assert(Yoru::compareArguments({paths[0], paths[0]}).isEmpty());
+    assert(Yoru::compareArguments({paths[0], paths[1], paths[0]}).isEmpty());
+    assert(Yoru::compareArguments({paths[0], QDir::currentPath()}).isEmpty());
+    assert(Yoru::compareArguments({paths[0], "second.png"}).isEmpty());
+    assert(QFile::link(paths[1], "link.png"));
+    assert(Yoru::compareArguments({paths[0], QDir::current().absoluteFilePath("link.png")}).isEmpty());
     const Yoru::ExportOptions png{"png", 80, -1, true};
     assert(Yoru::exportImages(paths, png).startsWith("Saved 2 of 2"));
     assert(Yoru::exportImages(paths, png).startsWith("Saved 2 of 2"));

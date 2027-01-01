@@ -69,6 +69,7 @@ Fresh installs leave these tools off. To enable all five, install Filelight and 
 
 ### Yoru Tools shortcuts
 
+- **Compare in VS Code** opens two files side by side. Select exactly two readable local files and right-click to find it in **Yoru Tools**. Requires the `code` command. Folders and symbolic links are excluded.
 - **Copy as Markdown Link** copies a local file or folder link for Obsidian. With multiple items the clipboard gets one link per line. The links use absolute file URLs on this computer.
 - **Open on GitHub** uses the Git command-line tool to read the selected item’s repository. It checks the local origin and then upstream, and opens a clean GitHub HTTPS address in the default browser.
 - **Resize, Compress or Convert…** works with one or more local images. Choose WebP, JPG or PNG and optionally limit the longest side in pixels. Lower JPG or WebP quality for smaller copies. PNG is lossless. Images keep their proportions, JPG uses a white background for transparency, and animations export the first frame. Each copy gets an `-export` suffix and a number if needed. The quick **Save Copy as** actions keep the original stem and refuse to overwrite a file.
