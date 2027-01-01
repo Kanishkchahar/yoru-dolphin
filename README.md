@@ -1,0 +1,40 @@
+# Yoru Dolphin
+
+Midnight Lavender for KDE Dolphin on Plasma 6. Rounded panes, a quieter sidebar and a lavender outline make the active folder easy to spot in split view.
+
+![Dolphin showing the Midnight Lavender theme with Places and Information](docs/images/yoru-dolphin.png)
+
+[Install](#install) · [Optional tools](dolphin/README.md#optional-tools) · [Gallery and guide](dolphin/README.md) · [Roadmap](dolphin/TODO.md) · [Changes](CHANGELOG.md)
+
+## Install
+
+Use a regular desktop account with Dolphin, Breeze, Python 3, a C++20 compiler and the Qt 6 and KDE Frameworks 6 development packages. Check the [Arch and Fedora dependencies](dolphin/README.md#install) first.
+
+```sh
+git clone https://github.com/Kanishkchahar/yoru-dolphin.git
+cd yoru-dolphin
+./install.sh --dry-run
+./install.sh
+```
+
+Reopen Dolphin. If the installer adds a Qt plugin path, sign out and back in. **F9** shows Places, **F11** shows Information and **F3** toggles split view.
+
+The installer keeps your bookmarks, zoom, thumbnail choices and desktop layout. For the pastel icons in the screenshot, select [Yoru Line](https://github.com/Kanishkchahar/yoru-dotfiles#yoru-line). The theme also works with your existing icons.
+
+### Optional tools
+
+Run `./install.sh --features preview,menu` for Spacebar previews and the Yoru Tools context menu. Use the arrow keys to browse adjacent files. With Qt Multimedia Widgets, you can play audio and video in the preview.
+
+Add project and Git badges and folder size charts with `./install.sh --features all` after installing the [extra dependencies](dolphin/README.md#optional-tools). Each explicit feature list replaces the previous one. Use `--features none` to turn them all off.
+
+## Update or remove
+
+Run `git pull --ff-only` and `./install.sh` to update. Rebuild after Qt or KDE upgrades. If you installed Yoru Dolphin through [yoru-dotfiles](https://github.com/Kanishkchahar/yoru-dotfiles), the standalone installer reuses the same backup record. You can switch without uninstalling.
+
+Run `./uninstall.sh --dry-run` to preview removal and `./uninstall.sh` to restore the original settings. Later edits are preserved. [See all managed files](dolphin/README.md#what-gets-installed).
+
+## Development
+
+The style, installer and icon generator are in [dolphin/](dolphin/). Run `python3 -m unittest discover -s tests -v` as a regular user. Tests use temporary homes and skip components whose development tools are missing. To compile without installing, run `./dolphin/build.sh build`.
+
+This project preserves the Dolphin-specific history from [yoru-dotfiles](https://github.com/Kanishkchahar/yoru-dotfiles/commit/3a4db4c). Commit IDs changed when unrelated files were filtered out. The color scheme retains its KDE copyright and license notices. The toolbar layout is based on KDE Dolphin 26.12.

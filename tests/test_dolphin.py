@@ -186,7 +186,12 @@ class DolphinTheme(unittest.TestCase):
                 places = out / "Yoru-Dolphin" / size / "places"
                 self.assertIn(f"Yoru-Dolphin/{size}/places/folder-blue.svg", files)
                 self.assertEqual((places / "folder-blue.svg").read_bytes(), (places / "folder.svg").read_bytes())
-            desktop = ROOT.parent / "icons/Yoru-Line/64x64"
+            # Verify that the generator produces identical desktop and embedded artwork.
+            theme_dir = out / "desktop"
+            desktop = theme_dir / "64x64"
+            for group in ("places", "mimetypes"):
+                (desktop / group).mkdir(parents=True)
+            subprocess.run([sys.executable, ROOT / "icons.py", "--desktop", theme_dir], check=True)
             for group in ("places", "mimetypes"):
                 for icon in (out / "Yoru-Dolphin/64x64" / group).glob("*.svg"):
                     with self.subTest(icon=icon.name):

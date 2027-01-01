@@ -41,7 +41,7 @@ From the repository root, run the following as your desktop user.
 ./dolphin/install.py
 ```
 
-Run `./install.sh --all` for all dotfiles, automatic Yoru Line icon selection and this theme. The main installer offers to install build dependencies. Use `./install.sh --dolphin` for the dotfiles and Dolphin theme with your current global icon selection. The standalone command above only affects Dolphin.
+For the matching desktop and toolbar artwork, install [Yoru Line](https://github.com/Kanishkchahar/yoru-dotfiles#yoru-line) using `./install.sh --icons-only` **in the dotfiles checkout** and select Yoru Line in Plasma. Installing Dolphin alone preserves your global icon theme.
 
 To use the layout pictured above, run `./dolphin/install.py --layout`. This sets Icons view to 128px with previews on or off and shows a full-width status bar with free space. It works on new and existing installs. Without this option the installer keeps your zoom and status bar preferences. You can adjust the zoom afterwards. Rebuilds preserve those changes.
 
@@ -92,10 +92,10 @@ The data, configuration and state locations respect XDG directories. The plugin 
 ./dolphin/install.py --remove
 ```
 
-This restores the original files and settings recorded in `~/.local/state/yoru-dolphin/` on the first install. Files or settings edited later are kept. Reopen Dolphin afterwards. If you were already using a manually installed version, removal returns to that version. After `--all`, the main uninstaller includes this step automatically for a new Dolphin installation. Use `./uninstall.sh --dolphin` to include an independently installed theme.
+This restores the original files and settings recorded in `~/.local/state/yoru-dolphin/` on the first install. Files or settings edited later are kept. Reopen Dolphin afterwards. If you were already using a manually installed version, removal returns to that version.
 
 ## Development
 
-[icons.py](icons.py) generates the shared folder, Trash and file artwork. Run `python3 dolphin/icons.py --desktop icons/Yoru-Line` from the repository root after changing these designs. Commit the updated SVG files with the generator. Run `./install.sh --icons-only` to refresh the desktop and `./dolphin/install.py` to rebuild Dolphin’s embedded copy.
+[icons.py](icons.py) generates the embedded folder, Trash and file artwork. Yoru Line lives in [yoru-dotfiles](https://github.com/Kanishkchahar/yoru-dotfiles). To update its shared artwork in a sibling checkout, run `python3 dolphin/icons.py --desktop ../yoru-dotfiles/icons/Yoru-Line` and review the SVG changes there.
 
 Run `./dolphin/build.sh /tmp/yoru-build` to build into a separate directory. The outputs are `styles/YoruPlaces.so` and `kf6/overlayicon/YoruOverlays.so` inside that directory. The source uses Qt’s Breeze proxy style and keeps KDE’s original Places delegate for input and device operations. The toolbar layout targets Dolphin 26.12. Check the toolbar after major upgrades because KDE may migrate older XML layouts.
