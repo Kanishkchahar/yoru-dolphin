@@ -88,6 +88,9 @@ class DolphinTheme(unittest.TestCase):
                 (work / name).write_text("original")
             git("add", ".")
             git("commit", "-qm", "Baseline")
+            git("branch", "upstream-test")
+            git("branch", "-q", "--set-upstream-to=upstream-test")
+            git("commit", "-qm", "Ahead", "--allow-empty")
             for name in ("changed[1]", "staged", "new file", "ignored", "not requested"):
                 (work / name).write_text("edited")
             git("add", "nested directory/staged")

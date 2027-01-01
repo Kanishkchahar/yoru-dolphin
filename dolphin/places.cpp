@@ -1,5 +1,6 @@
 // Yoru Places. Keep KDE's native views and their item delegates.
 #include "roundedpreview.h"
+#include "navigation.h"
 #include <KFilePlacesModel>
 #include <KFilePlacesView>
 #include <KLocalizedString>
@@ -633,6 +634,12 @@ public:
                              " selection-background-color: #54427b; selection-color: white; }");
         }
         if (w->inherits("DolphinStatusBar")) {
+#ifdef YORU_GIT
+            if (!w->property("yoruBranch").toBool()) {
+                w->setProperty("yoruBranch", true);
+                QTimer::singleShot(0, w, [w] { Yoru::gitStatus(w); });
+            }
+#endif
             auto palette = w->palette();
             palette.setColor(QPalette::WindowText, QColor("#b5b2c9"));
             w->setPalette(palette);
@@ -676,6 +683,9 @@ public:
                 if (bar->property("yoruToolbar").toBool())
                     return;
                 bar->setProperty("yoruToolbar", true);
+#ifdef YORU_PROJECTS
+                Yoru::projectMenu(bar);
+#endif
                 bar->setStyleSheet(QStringLiteral(R"(
                     QToolBar#mainToolBar {
                         background: %1;
