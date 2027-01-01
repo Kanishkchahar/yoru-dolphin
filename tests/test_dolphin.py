@@ -16,6 +16,33 @@ ROOT = Path(__file__).resolve().parents[1] / "dolphin"
 
 
 class DolphinTheme(unittest.TestCase):
+    @unittest.skipUnless(shutil.which("c++") and shutil.which("pkg-config"), "needs Qt build tools")
+    def test_quick_look_navigation(self):
+        packages = ["Qt6Widgets", "Qt6Test", "Qt6Network", "Qt6DBus"]
+        if subprocess.call(["pkg-config", "--exists", *packages, "KF6CoreAddons"]):
+            self.skipTest("needs Qt Test and KDE development packages")
+        moc = Path(subprocess.check_output(["pkg-config", "--variable=libexecdir", "Qt6Core"],
+                                           text=True).strip()) / "moc"
+        kf = Path(subprocess.check_output(["pkg-config", "--variable=includedir", "KF6CoreAddons"],
+                                          text=True).strip()).parent
+        if not moc.exists() or not (kf / "KIOGui/KIO/PreviewJob").exists():
+            self.skipTest("needs moc and KIO development headers")
+        flags = subprocess.check_output(["pkg-config", "--cflags", "--libs", *packages], text=True)
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            source = Path(__file__).with_name("dolphin_preview.cpp")
+            for unit in (source, ROOT / "preview.cpp"):
+                subprocess.run([moc, unit, "-o", base / unit.with_suffix(".moc").name], check=True)
+            binary = base / "preview-test"
+            includes = ["-I" + str(kf / name) for name in ("KIOGui", "KCoreAddons", "KIO", "KConfigCore")]
+            subprocess.run(["c++", "-std=c++20", "-fPIC", "-I", base, "-I", ROOT,
+                            "-isystem", kf / "KIOCore", *includes, source, "-o", binary,
+                            "-lKF6KIOGui", "-lKF6KIOCore", "-lKF6CoreAddons", *shlex.split(flags)], check=True)
+            env = dict(HOME=tmp, PATH=os.environ["PATH"], QT_QPA_PLATFORM="offscreen",
+                       XDG_RUNTIME_DIR=tmp, DBUS_SESSION_BUS_ADDRESS=f"unix:path={base}/no-bus")
+            result = subprocess.run([binary], env=env, cwd=tmp, capture_output=True, text=True, timeout=20)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
     @unittest.skipUnless(all(shutil.which(tool) for tool in ("c++", "pkg-config", "git")),
                          "needs a compiler, pkg-config and Git")
     def test_file_tools(self):
