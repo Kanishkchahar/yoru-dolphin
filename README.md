@@ -23,6 +23,18 @@ Reopen Dolphin. If the installer adds a Qt plugin path, sign out and back in. **
 
 The installer keeps your bookmarks, zoom, thumbnail choices and desktop layout. For the pastel icons in the screenshot, select [Yoru Line](https://github.com/Kanishkchahar/yoru-dotfiles#yoru-line). The theme also works with your existing icons.
 
+### Installing from a development checkout
+
+Run `./install.sh --deps --dry-run` to preview the Arch or Fedora packages and
+`./install.sh --deps` to install them. Then run `./install.sh` as your desktop user.
+The default installer builds this checkout locally. For a verified archive or
+offline installation, see the [pinned release launcher](release/README.md).
+
+When Yoru Line is installed in your account, the local installer also supplies
+its missing Dolphin launcher icons. It leaves existing icons and your global
+theme selection alone. Use `./settings.sh` and `./uninstall.sh` here to manage
+the installation, including an earlier installation made through the dotfiles.
+
 ## Yoru Settings
 
 ![Yoru Settings showing the live layout preview, color controls and spacing sliders](docs/images/yoru-settings.png)

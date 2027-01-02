@@ -288,6 +288,23 @@ class DolphinInstall(unittest.TestCase):
         self.invoke("--remove", "--features", "none", success=False)
         self.assertEqual(list(self.home.iterdir()), [])
 
+    def test_launcher_ownership(self):
+        theme = self.home / ".local/share/icons/Yoru-Line"
+        apps = theme / "64x64/apps"
+        apps.mkdir(parents=True)
+        (theme / "index.theme").touch()
+        custom = apps / "dolphin.svg"
+        custom.write_text("personal")
+        aliases = [apps / f"{name}.svg" for name in
+                   ("org.kde.dolphin", "system-file-manager", "dolphin-root")]
+        self.invoke()
+        self.invoke()
+        self.assertEqual(custom.read_text(), "personal")
+        for icon in aliases:
+            self.assertEqual(icon.read_bytes(), (ROOT / "launcher.svg").read_bytes())
+        self.invoke("--remove")
+        self.assertEqual(list(apps.iterdir()), [custom])
+
     def test_upgrade_and_restore(self):
         self.rc.parent.mkdir()
         self.rc.write_text("[KDE]\nwidgetStyle=Breeze\n\n[IconsMode]\nPreviewSize=147\n")

@@ -135,6 +135,13 @@ def configure(work, original, record, remove, layout, sizes):
 
 def apply(work, remove, layout, record, sizes):
     destinations = FILES.copy()
+    # Older icon packs own their launcher files. Only supply missing aliases.
+    theme = DATA / "icons/Yoru-Line"
+    for alias in ("org.kde.dolphin", "dolphin", "dolphin-root", "system-file-manager"):
+        icon = theme / "64x64/apps" / (alias + ".svg")
+        if str(icon) in record["files"] or (not remove and (theme / "index.theme").is_file()
+                                           and not icon.exists() and not icon.is_symlink()):
+            destinations[icon] = "launcher.svg"
     if str(ENV_FILE) in record["files"] or (not remove and
             str(PLUGIN) not in os.environ.get("QT_PLUGIN_PATH", "").split(os.pathsep)):
         destinations[ENV_FILE] = ENV_FILE.name

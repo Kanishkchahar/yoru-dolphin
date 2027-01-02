@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Create the source asset used by the standalone and dotfiles installers.
+# Create the source asset used by the pinned release launcher.
 set -euo pipefail
 cd -- "$(dirname -- "$0")/.."
 version=${1:?Pass the release version, e.g. 1.0.0}
